@@ -29,10 +29,15 @@ const BLUE_PHOTO = { name: '青い空.png', png: makePng([30, 60, 200]) };
 
 /** Colour of the preview at (x, y), given as fractions of its width and height */
 async function previewPixel(page: Page, x: number, y: number): Promise<number[]> {
-  return page.getByRole('img', { name: 'プレビュー' }).evaluate((canvas: HTMLCanvasElement, [x, y]) => {
-    const ctx = canvas.getContext('2d')!;
-    return Array.from(ctx.getImageData(Math.floor(canvas.width * x), Math.floor(canvas.height * y), 1, 1).data.slice(0, 3));
-  }, [x, y]);
+  return page.getByRole('img', { name: 'プレビュー' }).evaluate(
+    (canvas: HTMLCanvasElement, [x, y]) => {
+      const ctx = canvas.getContext('2d')!;
+      return Array.from(
+        ctx.getImageData(Math.floor(canvas.width * x), Math.floor(canvas.height * y), 1, 1).data.slice(0, 3),
+      );
+    },
+    [x, y],
+  );
 }
 
 test('クリップを選ぶだけでは「元に戻す」に記録されない', async ({ page }) => {
@@ -54,7 +59,10 @@ test('S で再生位置の分割、Ctrl+Z で元に戻し、Ctrl+Y でやり直�
   await expect(secondPiece).toBeVisible();
   await expectSaved(page, (p) => p.videoClips.length === 4, '分割したクリップが保存される');
   const pieces = (await savedProject(page))!.videoClips.filter((c) => c.name.startsWith(FIRST_CLIP));
-  expect(pieces.map((c) => [c.startTime, c.duration])).toEqual([[3, 5], [8, 5]]);
+  expect(pieces.map((c) => [c.startTime, c.duration])).toEqual([
+    [3, 5],
+    [8, 5],
+  ]);
   expect(pieces[1].trimStart - pieces[0].trimStart).toBe(5); // the second piece continues the same footage
 
   await pressShortcut(page, 'Control+z');
@@ -93,7 +101,7 @@ test('クリップを削除すると後ろが詰まり、隙間ができない',
   await expectSaved(
     page,
     (p) => p.videoClips.find((c) => c.name === '樹齢四百年の杉並木と随神門')?.startTime === 3 && p.duration === 35,
-    '次のクリップが削除した位置（3秒）に詰まり、動画も10秒短くなる'
+    '次のクリップが削除した位置（3秒）に詰まり、動画も10秒短くなる',
   );
   await undoButton(page).click();
   await expectSaved(page, (p) => p.videoClips.length === 3 && p.duration === 45, '元に戻すと位置も戻る');
@@ -108,7 +116,9 @@ test('隣り合ったクリップは、ドラッグしても重ならない', as
   await page.mouse.move(box.x + box.width / 2 - 150, box.y + box.height / 2, { steps: 5 });
   await page.mouse.up();
 
-  await expect.poll(async () => (await second.boundingBox())!.x, { message: '前のクリップに食い込まない' }).toBeCloseTo(box.x, 0);
+  await expect
+    .poll(async () => (await second.boundingBox())!.x, { message: '前のクリップに食い込まない' })
+    .toBeCloseTo(box.x, 0);
   await expect(undoButton(page)).toBeDisabled(); // nothing moved, so nothing to undo
 });
 
@@ -212,13 +222,18 @@ test('テロップを追加して文章を直すと、タイムラインと保�
   await openTab(page, 'テロップ');
   await page.getByRole('button', { name: /② 解説テロップ/ }).click();
 
-  const text = page.locator('label', { hasText: '解説テキスト (日本語)' }).locator('xpath=following-sibling::textarea[1]');
+  const text = page
+    .locator('label', { hasText: '解説テキスト (日本語)' })
+    .locator('xpath=following-sibling::textarea[1]');
   await text.fill('苔むした石段を一歩ずつ');
   await expect(timeline(page).getByTitle('苔むした石段を一歩ずつ', { exact: true })).toBeVisible();
   await expectSaved(
     page,
-    (p) => p.subtitles.some((s) => s.text.ja === '苔むした石段を一歩ずつ' && s.startTime === 20 && s.category === 'commentary'),
-    '追加したテロップが保存される'
+    (p) =>
+      p.subtitles.some(
+        (s) => s.text.ja === '苔むした石段を一歩ずつ' && s.startTime === 20 && s.category === 'commentary',
+      ),
+    '追加したテロップが保存される',
   );
 });
 
@@ -236,7 +251,7 @@ test('録音（R キー）でナレーションが入り、録音後も操作が
   await expectSaved(
     page,
     (p) => p.audioTracks.some((a) => a.isRecorded && a.startTime === 30 && a.duration >= 1.5 && !!a.blobKey),
-    '録音したナレーションが保存される'
+    '録音したナレーションが保存される',
   );
 
   // The app keeps responding after a recording
@@ -270,7 +285,7 @@ test('最後の写真を消すと動画が短くなり、BGM も合わせて短�
   await expectSaved(
     page,
     (p) => p.duration === 11 && p.audioTracks[0].duration === 11,
-    '動画と BGM が、残った写真の終わりまで短くなる'
+    '動画と BGM が、残った写真の終わりまで短くなる',
   );
   await expect(playheadTime(page)).toHaveText('00:11.0'); // the playhead stays inside the video
 
@@ -286,7 +301,10 @@ test('写真・動画のない部分は、プレビューでそう知らせる�
   const notice = page.getByText(/ここには写真・動画がありません/);
   await seek(page, 1);
   await expect(notice).toBeVisible();
-  expect((await previewPixel(page, 0.5, 0.55)).every((v) => v < 30), 'プレビューの絵は黒いまま').toBe(true);
+  expect(
+    (await previewPixel(page, 0.5, 0.55)).every((v) => v < 30),
+    'プレビューの絵は黒いまま',
+  ).toBe(true);
 
   await seek(page, 6);
   await expect(notice).toHaveCount(0);

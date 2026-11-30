@@ -4,24 +4,14 @@ import { getPlayhead } from '../../services/playhead';
 import { PlayheadSeconds } from '../usePlayhead';
 import type { ProjectUpdate } from '../../services/projectHistory';
 import { generateYouTubeDescription } from '../../services/srtExporter';
-import {
-  ListOrdered,
-  Plus,
-  Trash2,
-  Copy,
-  Check,
-  Bookmark,
-} from 'lucide-react';
+import { ListOrdered, Plus, Trash2, Copy, Check, Bookmark } from 'lucide-react';
 
 interface ChaptersPanelProps {
   project: ProjectData;
   onUpdateProject: (update: ProjectUpdate) => void;
 }
 
-export const ChaptersPanel: React.FC<ChaptersPanelProps> = ({
-  project,
-  onUpdateProject,
-}) => {
+export const ChaptersPanel: React.FC<ChaptersPanelProps> = ({ project, onUpdateProject }) => {
   const [copied, setCopied] = useState(false);
   const [newTitleJa, setNewTitleJa] = useState('');
 
@@ -54,9 +44,7 @@ export const ChaptersPanel: React.FC<ChaptersPanelProps> = ({
   };
 
   const handleUpdateChapter = (id: string, patch: Partial<ChapterItem>) => {
-    const updated = project.chapters.map((c) =>
-      c.id === id ? { ...c, ...patch } : c
-    );
+    const updated = project.chapters.map((c) => (c.id === id ? { ...c, ...patch } : c));
     onUpdateProject({
       ...project,
       chapters: updated,
@@ -84,7 +72,10 @@ export const ChaptersPanel: React.FC<ChaptersPanelProps> = ({
       <div className="bg-[#141924] border border-[#232d3d] rounded-lg p-3.5 space-y-3">
         <span className="font-semibold text-[#D4AF37] flex items-center space-x-1.5 text-xs">
           <ListOrdered className="w-4 h-4" />
-          <span>チャプターの追加（現在位置: <PlayheadSeconds digits={0} />s）</span>
+          <span>
+            チャプターの追加（現在位置: <PlayheadSeconds digits={0} />
+            s）
+          </span>
         </span>
 
         <div className="flex space-x-2">
@@ -124,9 +115,7 @@ export const ChaptersPanel: React.FC<ChaptersPanelProps> = ({
                 className="bg-[#121620] border border-[#212937] rounded p-2 flex items-center justify-between text-xs"
               >
                 <div className="flex items-center space-x-2 truncate">
-                  <span className="font-mono text-[#D4AF37] bg-[#1a2230] px-1.5 py-0.5 rounded text-xs">
-                    {timeStr}
-                  </span>
+                  <span className="font-mono text-[#D4AF37] bg-[#1a2230] px-1.5 py-0.5 rounded text-xs">{timeStr}</span>
                   <input
                     aria-label={`${timeStr} のチャプタータイトル`}
                     type="text"

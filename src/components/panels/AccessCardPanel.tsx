@@ -3,16 +3,7 @@ import { ProjectData, AccessCardItem, SupportedLanguage } from '../../types';
 import { getPlayhead } from '../../services/playhead';
 import { PlayheadSeconds } from '../usePlayhead';
 import type { ProjectUpdate } from '../../services/projectHistory';
-import {
-  MapPin,
-  Clock,
-  Compass,
-  Train,
-  Car,
-  Image as ImageIcon,
-  Check,
-  Plus,
-} from 'lucide-react';
+import { MapPin, Clock, Compass, Train, Car, Image as ImageIcon, Check, Plus } from 'lucide-react';
 
 interface AccessCardPanelProps {
   project: ProjectData;
@@ -20,11 +11,7 @@ interface AccessCardPanelProps {
   previewLang: SupportedLanguage;
 }
 
-export const AccessCardPanel: React.FC<AccessCardPanelProps> = ({
-  project,
-  onUpdateProject,
-  previewLang,
-}) => {
+export const AccessCardPanel: React.FC<AccessCardPanelProps> = ({ project, onUpdateProject, previewLang }) => {
   const mapUploadRef = useRef<HTMLInputElement | null>(null);
   const activeCard = project.accessCards[0] || null;
 
@@ -112,7 +99,11 @@ export const AccessCardPanel: React.FC<AccessCardPanelProps> = ({
             className="px-4 py-2 bg-[#1b2f24] hover:bg-[#254233] border border-[#2e5e45] text-[#86efac] text-xs font-semibold rounded transition-colors inline-flex items-center space-x-1.5"
           >
             <Plus className="w-4 h-4" />
-            <span>現在位置（<PlayheadSeconds digits={1} />s）にアクセスカードを追加</span>
+            <span>
+              現在位置（
+              <PlayheadSeconds digits={1} />
+              s）にアクセスカードを追加
+            </span>
           </button>
         </div>
       ) : (
@@ -120,28 +111,28 @@ export const AccessCardPanel: React.FC<AccessCardPanelProps> = ({
           {/* Timeline Placement Timing */}
           <div className="grid grid-cols-2 gap-3 bg-[#131924] border border-[#242f40] rounded-lg p-3 text-xs">
             <div>
-              <label htmlFor="access-field-1" className="text-[#8A99AD] block mb-1">開始秒 (秒)</label>
+              <label htmlFor="access-field-1" className="text-[#8A99AD] block mb-1">
+                開始秒 (秒)
+              </label>
               <input
                 id="access-field-1"
                 type="number"
                 step="0.5"
                 value={activeCard.startTime}
-                onChange={(e) =>
-                  handleUpdateActiveCard({ startTime: Math.max(0, parseFloat(e.target.value) || 0) })
-                }
+                onChange={(e) => handleUpdateActiveCard({ startTime: Math.max(0, parseFloat(e.target.value) || 0) })}
                 className="w-full bg-[#1b2434] border border-[#2c3d56] rounded px-2.5 py-1 text-white font-mono"
               />
             </div>
             <div>
-              <label htmlFor="access-field-2" className="text-[#8A99AD] block mb-1">表示尺 (秒)</label>
+              <label htmlFor="access-field-2" className="text-[#8A99AD] block mb-1">
+                表示尺 (秒)
+              </label>
               <input
                 id="access-field-2"
                 type="number"
                 step="0.5"
                 value={activeCard.duration}
-                onChange={(e) =>
-                  handleUpdateActiveCard({ duration: Math.max(1, parseFloat(e.target.value) || 1) })
-                }
+                onChange={(e) => handleUpdateActiveCard({ duration: Math.max(1, parseFloat(e.target.value) || 1) })}
                 className="w-full bg-[#1b2434] border border-[#2c3d56] rounded px-2.5 py-1 text-white font-mono"
               />
             </div>
@@ -196,7 +187,9 @@ export const AccessCardPanel: React.FC<AccessCardPanelProps> = ({
             {/* Coordinates: the simple map's pin, and the place to open in OpenStreetMap */}
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#202938] text-xs">
               <div>
-                <label htmlFor="access-field-3" className="text-[#8A99AD] block mb-1">緯度 (Latitude)</label>
+                <label htmlFor="access-field-3" className="text-[#8A99AD] block mb-1">
+                  緯度 (Latitude)
+                </label>
                 <input
                   id="access-field-3"
                   type="number"
@@ -211,7 +204,9 @@ export const AccessCardPanel: React.FC<AccessCardPanelProps> = ({
                 />
               </div>
               <div>
-                <label htmlFor="access-field-4" className="text-[#8A99AD] block mb-1">経度 (Longitude)</label>
+                <label htmlFor="access-field-4" className="text-[#8A99AD] block mb-1">
+                  経度 (Longitude)
+                </label>
                 <input
                   id="access-field-4"
                   type="number"
@@ -240,7 +235,9 @@ export const AccessCardPanel: React.FC<AccessCardPanelProps> = ({
                     {activeCard.customMapDataUrl ? '画像を差し替え' : '画像を選択'}
                   </button>
                 </div>
-                <label htmlFor="access-field-5" className="text-[#8A99AD] block">出典表記（地図の右下に表示されます）</label>
+                <label htmlFor="access-field-5" className="text-[#8A99AD] block">
+                  出典表記（地図の右下に表示されます）
+                </label>
                 <input
                   id="access-field-5"
                   type="text"

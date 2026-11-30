@@ -3,7 +3,15 @@
  * when and where each video was recorded, where someone is talking, and which moments
  * are steady, sharp and well exposed enough to show.
  */
-import { ALL_FORMATS, AudioBufferSink, BlobSource, CanvasSink, Input, type InputAudioTrack, type InputVideoTrack } from 'mediabunny';
+import {
+  ALL_FORMATS,
+  AudioBufferSink,
+  BlobSource,
+  CanvasSink,
+  Input,
+  type InputAudioTrack,
+  type InputVideoTrack,
+} from 'mediabunny';
 
 export interface VideoAnalysis {
   file: File;
@@ -96,7 +104,8 @@ async function readRecordingInfo(input: Input, file: File) {
   // A tagged date at exactly midnight UTC is a date without a time ("2026-10-01"), which cannot
   // order videos of the same day; the movie header's creation time then gives the time of day
   const isDateOnly = tagDate !== null && tagDate.getTime() % 86_400_000 === 0;
-  const recordedAt = (isDateOnly ? await readMp4CreationTime(file) : null) ?? tagDate ?? (await readMp4CreationTime(file));
+  const recordedAt =
+    (isDateOnly ? await readMp4CreationTime(file) : null) ?? tagDate ?? (await readMp4CreationTime(file));
   return { recordedAt, location };
 }
 
@@ -165,7 +174,7 @@ async function detectSpeech(
   track: InputAudioTrack,
   duration: number,
   onProgress: (fraction: number) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<[number, number][]> {
   const sink = new AudioBufferSink(track);
   const firstTimestamp = await track.getFirstTimestamp();
@@ -278,7 +287,7 @@ async function measurePictureQuality(
   track: InputVideoTrack,
   duration: number,
   onProgress: (fraction: number) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<number[]> {
   const firstTimestamp = await track.getFirstTimestamp();
   const isLandscape = track.displayWidth >= track.displayHeight;
@@ -346,7 +355,7 @@ async function measurePictureQuality(
 export async function analyzeVideo(
   file: File,
   onProgress: (fraction: number) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<VideoAnalysis> {
   const name = file.name.replace(/\.[^/.]+$/, '');
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
@@ -389,7 +398,9 @@ export async function analyzeVideo(
 
     const qualityTask = (async () => {
       if (!(await videoTrack.canDecode())) {
-        warnings.push(`「${name}」の映像はこのブラウザで解析できない形式のため、見どころを選ばずに使いました（プレビュー・書き出しにも映らない可能性があります）。`);
+        warnings.push(
+          `「${name}」の映像はこのブラウザで解析できない形式のため、見どころを選ばずに使いました（プレビュー・書き出しにも映らない可能性があります）。`,
+        );
         return null;
       }
       try {

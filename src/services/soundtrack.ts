@@ -47,7 +47,13 @@ export interface Voice {
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 /** Volume `volume` between `start` and `end`, fading in and out at the ends */
-export function fadeEnvelope(start: number, end: number, volume: number, fadeIn: number, fadeOut: number): EnvelopePoint[] {
+export function fadeEnvelope(
+  start: number,
+  end: number,
+  volume: number,
+  fadeIn: number,
+  fadeOut: number,
+): EnvelopePoint[] {
   const fadeInEnd = Math.min(end, start + Math.max(0, fadeIn));
   const points: EnvelopePoint[] = [{ t: start, v: fadeIn > 0 ? 0 : volume }];
   if (fadeIn > 0) points.push({ t: fadeInEnd, v: volume });
@@ -62,7 +68,12 @@ export function fadeEnvelope(start: number, end: number, volume: number, fadeIn:
 export function duckEnvelope(speech: [number, number][], level: number, ramp: number): EnvelopePoint[] {
   const points: EnvelopePoint[] = [];
   for (const [s, e] of mergeSpans(speech, ramp * 2)) {
-    points.push({ t: Math.max(0, s - ramp), v: 1 }, { t: Math.max(0, s), v: level }, { t: e, v: level }, { t: e + ramp, v: 1 });
+    points.push(
+      { t: Math.max(0, s - ramp), v: 1 },
+      { t: Math.max(0, s), v: level },
+      { t: e, v: level },
+      { t: e + ramp, v: 1 },
+    );
   }
   return points;
 }
@@ -101,7 +112,11 @@ export function planSoundtrack(project: ProjectData, duration: number): Voice[] 
       loop: isLooped,
       fade: fadeEnvelope(start, end, clamp01(track.volume), fadeIn, fadeOut),
       duck: ducks
-        ? duckEnvelope(speech, track.autoDucking?.duckVolume ?? DEFAULT_DUCK_VOLUME, track.autoDucking?.fadeSec ?? DEFAULT_DUCK_RAMP_SEC)
+        ? duckEnvelope(
+            speech,
+            track.autoDucking?.duckVolume ?? DEFAULT_DUCK_VOLUME,
+            track.autoDucking?.fadeSec ?? DEFAULT_DUCK_RAMP_SEC,
+          )
         : null,
     });
   }
@@ -153,7 +168,12 @@ export function envelopeValueAt(points: EnvelopePoint[], t: number): number {
  * The curve for the samples `fromSample`, `fromSample + 1`, ... written to (or, with `multiply`,
  * multiplied into) `target`.
  */
-export function writeEnvelope(target: Float32Array, points: EnvelopePoint[], fromSample: number, multiply = false): void {
+export function writeEnvelope(
+  target: Float32Array,
+  points: EnvelopePoint[],
+  fromSample: number,
+  multiply = false,
+): void {
   if (points.length === 0) {
     if (!multiply) target.fill(1);
     return;
@@ -245,7 +265,7 @@ export function addPiece(
   piece: VoicePiece,
   speed: number,
   sound: SourceSound,
-  gain: Float32Array
+  gain: Float32Array,
 ): void {
   const length = sound.channels[0]?.length ?? 0;
   if (length === 0) return;
@@ -294,7 +314,7 @@ export async function mixVoice(
   blockStart: number,
   voice: Voice,
   source: VoiceSource,
-  scratch: Float32Array
+  scratch: Float32Array,
 ): Promise<void> {
   const blockLength = out[0].length;
   const pieces = voicePieces(voice, voice.loop ? source.duration : null, blockStart, blockStart + blockLength);

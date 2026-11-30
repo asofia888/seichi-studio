@@ -154,13 +154,19 @@ export async function chooseExportFormat(project: ProjectData, settings: ExportS
   const vp = await getFirstEncodableVideoCodec(['vp9', 'vp8'], { width, height, bitrate });
   const opus = needsAudio ? await getFirstEncodableAudioCodec(['opus'], audioOptions) : null;
   if (vp && (opus || !needsAudio)) {
-    return { format: new WebMOutputFormat(), videoCodec: vp, audioCodec: opus, fileExtension: 'webm', mimeType: 'video/webm' };
+    return {
+      format: new WebMOutputFormat(),
+      videoCodec: vp,
+      audioCodec: opus,
+      fileExtension: 'webm',
+      mimeType: 'video/webm',
+    };
   }
 
   throw new Error(
     settings.resolution === '2160p'
       ? 'このブラウザ（またはパソコン）は 4K の書き出しに対応していません。1080p でお試しください。'
-      : 'このブラウザは動画の書き出し（エンコード）に対応していません。最新版のChromeまたはEdgeでお試しください。'
+      : 'このブラウザは動画の書き出し（エンコード）に対応していません。最新版のChromeまたはEdgeでお試しください。',
   );
 }
 
@@ -201,7 +207,7 @@ class VideoFrameProvider {
     private plan: Map<string, number[]>,
     private width: number,
     private height: number,
-    private warnings: string[]
+    private warnings: string[],
   ) {}
 
   async frameFor(clip: VideoClipItem): Promise<DecodedFrame | null> {
@@ -285,7 +291,8 @@ function collectProjectText(project: ProjectData, lang: SupportedLanguage): stri
     if (s.etiquetteTip) for (const t of [s.etiquetteTip.title, s.etiquetteTip.detail]) parts.push(t.ja, t[lang]);
   }
   for (const a of project.accessCards) {
-    for (const t of [a.sanctuaryName, a.address, a.nearestStation, a.parking, a.visitingHours]) parts.push(t.ja, t[lang]);
+    for (const t of [a.sanctuaryName, a.address, a.nearestStation, a.parking, a.visitingHours])
+      parts.push(t.ja, t[lang]);
     parts.push(a.attribution);
   }
   return [...new Set(parts.filter(Boolean).join(''))].join('');
@@ -320,7 +327,7 @@ export async function exportProjectVideo(
   project: ProjectData,
   options: ExportOptions,
   onProgress?: (p: ExportProgress) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<ExportResult> {
   const { lang: exportLang, targetLufs, fps, destination } = options;
   const { width, height, scale } = exportSize(project, options.resolution);
@@ -390,7 +397,10 @@ export async function exportProjectVideo(
     if (destination) fileStream = streamInto(destination);
     const target = fileStream ? new StreamTarget(fileStream.stream, { chunked: true }) : new BufferTarget();
     const output = new Output({ format: chosen.format, target });
-    const videoSource = new CanvasSource(canvas, { codec: chosen.videoCodec, bitrate: videoBitrate(options.resolution, fps) });
+    const videoSource = new CanvasSource(canvas, {
+      codec: chosen.videoCodec,
+      bitrate: videoBitrate(options.resolution, fps),
+    });
     output.addVideoTrack(videoSource, { frameRate: fps });
     let audioSource: AudioBufferSource | null = null;
     if (mixer && chosen.audioCodec) {
@@ -430,7 +440,8 @@ export async function exportProjectVideo(
       for (let f = 0; f < totalFrames; f++) {
         checkCanceled();
         const t = f / fps;
-        while (mixer && soundBlocks < mixer.blockCount && soundBlocks * MIX_BLOCK_SEC <= t) await encodeNextSoundBlock();
+        while (mixer && soundBlocks < mixer.blockCount && soundBlocks * MIX_BLOCK_SEC <= t)
+          await encodeNextSoundBlock();
         const videoFrames = new Map<string, DecodedFrame | null>();
         for (const layer of videoLayersAt(t)) {
           videoFrames.set(layer.clip.id, await frames.frameFor(layer.clip));

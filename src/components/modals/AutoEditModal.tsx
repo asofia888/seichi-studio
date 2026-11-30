@@ -3,15 +3,7 @@ import { ProjectData } from '../../types';
 import type { AutoEditProgress, AutoEditSummary } from '../../services/autoEdit';
 import { loadClaudeSettings } from '../../services/claudeApi';
 import { useDialog } from './useDialog';
-import {
-  X,
-  WandSparkles,
-  Upload,
-  RefreshCw,
-  AlertCircle,
-  Check,
-  Film,
-} from 'lucide-react';
+import { X, WandSparkles, Upload, RefreshCw, AlertCircle, Check, Film } from 'lucide-react';
 
 interface AutoEditModalProps {
   isOpen: boolean;
@@ -78,7 +70,9 @@ export const AutoEditModal: React.FC<AutoEditModalProps> = ({ isOpen, onClose, p
 
   const addFiles = (list: FileList | null) => {
     if (!list) return;
-    const videos = Array.from(list).filter((f) => f.type.startsWith('video') || /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name));
+    const videos = Array.from(list).filter(
+      (f) => f.type.startsWith('video') || /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name),
+    );
     setFiles((prev) => {
       const known = new Set(prev.map((f) => `${f.name}_${f.size}_${f.lastModified}`));
       return [...prev, ...videos.filter((f) => !known.has(`${f.name}_${f.size}_${f.lastModified}`))];
@@ -107,7 +101,7 @@ export const AutoEditModal: React.FC<AutoEditModalProps> = ({ isOpen, onClose, p
           claude: willUseClaude ? { apiKey: claudeSettings.apiKey, model: claudeSettings.model } : null,
         },
         setProgress,
-        abort.signal
+        abort.signal,
       );
       onApply(result.project);
       setSummary(result.summary);
@@ -125,7 +119,14 @@ export const AutoEditModal: React.FC<AutoEditModalProps> = ({ isOpen, onClose, p
   const totalSize = files.reduce((t, f) => t + f.size, 0);
 
   return (
-    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="おまかせ編集" className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label="おまかせ編集"
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+    >
       <div className="bg-[#121620] border border-[#2b384c] rounded-xl max-w-xl w-full p-5 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#212937] pb-3">
@@ -134,7 +135,11 @@ export const AutoEditModal: React.FC<AutoEditModalProps> = ({ isOpen, onClose, p
             <span>おまかせ編集（動画から下書きを自動作成）</span>
           </div>
           {!isRunning && (
-            <button onClick={handleClose} aria-label="閉じる" className="p-1 text-gray-400 hover:text-white rounded transition-colors">
+            <button
+              onClick={handleClose}
+              aria-label="閉じる"
+              className="p-1 text-gray-400 hover:text-white rounded transition-colors"
+            >
               <X className="w-5 h-5" />
             </button>
           )}
@@ -188,7 +193,9 @@ export const AutoEditModal: React.FC<AutoEditModalProps> = ({ isOpen, onClose, p
                 <div className="flex justify-between text-gray-300">
                   <span className="flex items-center space-x-1">
                     <Film className="w-3.5 h-3.5 text-[#60A5FA]" />
-                    <span>{files.length} 本の動画（{(totalSize / 1024 / 1024).toFixed(0)} MB）</span>
+                    <span>
+                      {files.length} 本の動画（{(totalSize / 1024 / 1024).toFixed(0)} MB）
+                    </span>
                   </span>
                   {!isRunning && (
                     <button onClick={() => setFiles([])} className="text-gray-400 hover:text-red-300">
@@ -256,7 +263,8 @@ export const AutoEditModal: React.FC<AutoEditModalProps> = ({ isOpen, onClose, p
                   className="mt-0.5 accent-[#D4AF37]"
                 />
                 <span className="text-gray-200">
-                  Claude に各場面を見せて、聖地名カード・解説テロップ・参拝作法・チャプター・アクセス案内（日本語と英語）を作らせる
+                  Claude
+                  に各場面を見せて、聖地名カード・解説テロップ・参拝作法・チャプター・アクセス案内（日本語と英語）を作らせる
                   <span className="block text-[11px] text-gray-400 mt-0.5">
                     {hasApiKey
                       ? 'API の利用料金がかかります（動画の本数が多いほど増えます）。'
@@ -266,18 +274,23 @@ export const AutoEditModal: React.FC<AutoEditModalProps> = ({ isOpen, onClose, p
               </label>
               {willUseClaude && (
                 <div className="space-y-1">
-                  <label htmlFor="auto-field-1" className="text-gray-300 font-medium">メモ（任意・正確な情報があれば）</label>
+                  <label htmlFor="auto-field-1" className="text-gray-300 font-medium">
+                    メモ（任意・正確な情報があれば）
+                  </label>
                   <textarea
                     id="auto-field-1"
                     value={notes}
                     disabled={isRunning}
                     onChange={(e) => setNotes(e.target.value)}
                     rows={3}
-                    placeholder={'例: 御祭神は天手力雄命。駐車場は奥社入口に有料150台。\n撮影は10月の早朝、杉並木と随神門を中心に。'}
+                    placeholder={
+                      '例: 御祭神は天手力雄命。駐車場は奥社入口に有料150台。\n撮影は10月の早朝、杉並木と随神門を中心に。'
+                    }
                     className="w-full bg-[#151a23] text-[#F7F6F2] px-2.5 py-1.5 rounded border border-[#2c3747] focus:border-[#D4AF37] outline-none resize-none text-xs leading-relaxed"
                   />
                   <p className="text-[11px] text-gray-400">
-                    御祭神・ご利益・アクセス情報は、メモが優先されます。メモにない情報は Claude の知識で埋めるため、公開前に確認してください。
+                    御祭神・ご利益・アクセス情報は、メモが優先されます。メモにない情報は Claude
+                    の知識で埋めるため、公開前に確認してください。
                   </p>
                 </div>
               )}
@@ -353,7 +366,12 @@ const AutoEditResult: React.FC<{ summary: AutoEditSummary; onClose: () => void }
   const rows: [string, string][] = [
     ['使った動画', `${summary.usedVideos} / ${summary.totalVideos} 本`],
     ['仕上がりの長さ', formatDuration(summary.duration)],
-    ['並び順', summary.orderedBy === 'recordedAt' ? '撮影日時の順' : 'ファイル名の順（撮影日時が記録されていない動画があったため）'],
+    [
+      '並び順',
+      summary.orderedBy === 'recordedAt'
+        ? '撮影日時の順'
+        : 'ファイル名の順（撮影日時が記録されていない動画があったため）',
+    ],
     ['話し声を検出した動画', `${summary.videosWithSpeech} 本（声の部分は切らずに残しました）`],
   ];
   if (summary.claudeUsed) {
@@ -385,7 +403,9 @@ const AutoEditResult: React.FC<{ summary: AutoEditSummary; onClose: () => void }
           )}
           {summary.overTarget && <Notice text="話している部分だけで指定の長さを超えたため、指定より長くなりました。" />}
           {summary.claudeError && (
-            <Notice text={`Claude によるテロップ作成に失敗したため、テロップなしで編集しました：${summary.claudeError}`} />
+            <Notice
+              text={`Claude によるテロップ作成に失敗したため、テロップなしで編集しました：${summary.claudeError}`}
+            />
           )}
           {summary.warnings.map((w, i) => (
             <Notice key={i} text={w} />

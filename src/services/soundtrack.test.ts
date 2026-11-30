@@ -19,7 +19,13 @@ import { AudioTrackItem, VideoClipItem } from '../types';
 
 const RATE = MIX_SAMPLE_RATE;
 
-const track = (id: string, type: AudioTrackItem['type'], startTime: number, duration: number, parts: Partial<AudioTrackItem> = {}): AudioTrackItem => ({
+const track = (
+  id: string,
+  type: AudioTrackItem['type'],
+  startTime: number,
+  duration: number,
+  parts: Partial<AudioTrackItem> = {},
+): AudioTrackItem => ({
   id,
   name: id,
   type,
@@ -67,7 +73,10 @@ const rangedFile = (channels: Float32Array[], sampleRate: number, margin = 0.02)
 };
 
 const sine = (freq: number, seconds: number, sampleRate = RATE, amplitude = 0.5) =>
-  Float32Array.from({ length: Math.round(seconds * sampleRate) }, (_, i) => amplitude * Math.sin((2 * Math.PI * freq * i) / sampleRate));
+  Float32Array.from(
+    { length: Math.round(seconds * sampleRate) },
+    (_, i) => amplitude * Math.sin((2 * Math.PI * freq * i) / sampleRate),
+  );
 
 /** Mix the voices over `seconds`, in blocks of the given lengths (the last length repeats) */
 async function mix(voices: [Voice, VoiceSource][], seconds: number, blockLengths: number[]): Promise<Float32Array[]> {
@@ -115,10 +124,18 @@ describe('volume curves', () => {
   });
 
   it('ducks along the same curve the preview follows (speech close together counts as one stretch)', () => {
-    const speech: [number, number][] = [[0, 2], [5, 8], [8.3, 9], [20, 21]];
+    const speech: [number, number][] = [
+      [0, 2],
+      [5, 8],
+      [8.3, 9],
+      [20, 21],
+    ];
     const duck = duckEnvelope(speech, 0.2, 0.5);
     for (let t = 0; t < 23; t += 0.05) {
-      expect(envelopeValueAt(duck, t), `at ${t.toFixed(2)} s`).toBeCloseTo(duckGainAt(mergeSpans(speech, 1), t, 0.2, 0.5), 5);
+      expect(envelopeValueAt(duck, t), `at ${t.toFixed(2)} s`).toBeCloseTo(
+        duckGainAt(mergeSpans(speech, 1), t, 0.2, 0.5),
+        5,
+      );
     }
   });
 
@@ -171,7 +188,9 @@ describe('planSoundtrack', () => {
     const voices = planSoundtrack(makeProject({ duration: 20, audioTracks, mutedTracks: { narration: true } }), 20);
     expect(voices.map((v) => v.name)).toEqual(['bgm']);
     expect(voices[0].duck).toBeNull();
-    expect(planSoundtrack(makeProject({ duration: 20, audioTracks, mutedTracks: { bgm: true } }), 20).map((v) => v.name)).toEqual(['voice']);
+    expect(
+      planSoundtrack(makeProject({ duration: 20, audioTracks, mutedTracks: { bgm: true } }), 20).map((v) => v.name),
+    ).toEqual(['voice']);
   });
 
   it('plays the sound of video clips from the right second of the file, at the clip speed', () => {
@@ -223,7 +242,11 @@ describe('voicePieces', () => {
   it('cuts a looped voice where its file starts again', () => {
     const v = voice({ start: 1, end: 10, sourceOffset: 0.5, loop: true });
     const pieces = voicePieces(v, 2, 0, 6 * RATE);
-    expect(pieces.map((p) => [p.from / RATE, p.to / RATE])).toEqual([[1, 2.5], [2.5, 4.5], [4.5, 6]]);
+    expect(pieces.map((p) => [p.from / RATE, p.to / RATE])).toEqual([
+      [1, 2.5],
+      [2.5, 4.5],
+      [4.5, 6],
+    ]);
     expect(pieces.map((p) => p.sourceFrom)).toEqual([0.5, 0, 0]);
     // The next block carries on in the middle of a round
     const [next] = voicePieces(v, 2, 6 * RATE, 7 * RATE);
@@ -299,15 +322,27 @@ describe('mixVoice', () => {
   });
 
   it('gives exactly the same mix however it is cut into blocks', async () => {
-    const speech: [number, number][] = [[4, 7], [11.2, 13]];
+    const speech: [number, number][] = [
+      [4, 7],
+      [11.2, 13],
+    ];
     const bgmFile = wholeFile([sine(220, 3.7), sine(330, 3.7)]);
     const voices: [Voice, VoiceSource][] = [
       [
-        voice({ end: 15, sourceOffset: 1.234567, loop: true, fade: fadeEnvelope(0, 15, 0.6, 1.5, 2), duck: duckEnvelope(speech, 0.22, 0.35) }),
+        voice({
+          end: 15,
+          sourceOffset: 1.234567,
+          loop: true,
+          fade: fadeEnvelope(0, 15, 0.6, 1.5, 2),
+          duck: duckEnvelope(speech, 0.22, 0.35),
+        }),
         bgmFile,
       ],
       [voice({ start: 4, end: 7, fade: fadeEnvelope(4, 7, 1, 0.05, 0.1) }), wholeFile([sine(500, 3)])],
-      [voice({ start: 11.2, end: 13, sourceOffset: 0.3, fade: fadeEnvelope(11.2, 13, 0.9, 0.05, 0.1) }), wholeFile([sine(700, 5)])],
+      [
+        voice({ start: 11.2, end: 13, sourceOffset: 0.3, fade: fadeEnvelope(11.2, 13, 0.9, 0.05, 0.1) }),
+        wholeFile([sine(700, 5)]),
+      ],
     ];
     const whole = await mix(voices, 15, [15 * RATE]);
     for (const lengths of [[10 * RATE], [RATE], [33333, 100001, 7, 480000]]) {
@@ -324,7 +359,17 @@ describe('mixVoice', () => {
     const clipSound = rangedFile([sine(450, 30, 44100)], 44100);
     const voices: [Voice, VoiceSource][] = [
       [voice({ end: 25, sourceOffset: 0.777, loop: true, fade: fadeEnvelope(0, 25, 0.5, 1, 1) }), music],
-      [voice({ kind: 'clip', start: 2.5, end: 22, sourceOffset: 1.3, speed: 1.25, fade: fadeEnvelope(2.5, 22, 0.8, 0.5, 0.5) }), clipSound],
+      [
+        voice({
+          kind: 'clip',
+          start: 2.5,
+          end: 22,
+          sourceOffset: 1.3,
+          speed: 1.25,
+          fade: fadeEnvelope(2.5, 22, 0.8, 0.5, 0.5),
+        }),
+        clipSound,
+      ],
     ];
     const whole = await mix(voices, 25, [25 * RATE]);
     const readsForWhole = music.reads;
@@ -360,7 +405,14 @@ describe('downmixToStereo', () => {
 
   it('shares the centre and the surrounds of 5.1 between both sides, and leaves the bass channel out', () => {
     const channel = (v: number) => Float32Array.from([v]);
-    const [left, right] = downmixToStereo([channel(0.1), channel(0.2), channel(0.4), channel(9), channel(0.01), channel(0.02)]);
+    const [left, right] = downmixToStereo([
+      channel(0.1),
+      channel(0.2),
+      channel(0.4),
+      channel(9),
+      channel(0.01),
+      channel(0.02),
+    ]);
     expect(left[0]).toBeCloseTo(0.1 + Math.SQRT1_2 * 0.41);
     expect(right[0]).toBeCloseTo(0.2 + Math.SQRT1_2 * 0.42);
   });

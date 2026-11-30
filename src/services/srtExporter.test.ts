@@ -25,7 +25,10 @@ describe('generateSRT', () => {
   });
 
   it('falls back to Japanese when the English line is missing, and skips empty lines', () => {
-    const srt = generateSRT([sub('a', 0, 1, '手水舎', ''), sub('b', 2, 1, '', ''), sub('c', 4, 1, '拝殿', 'Main hall')], 'en');
+    const srt = generateSRT(
+      [sub('a', 0, 1, '手水舎', ''), sub('b', 2, 1, '', ''), sub('c', 4, 1, '拝殿', 'Main hall')],
+      'en',
+    );
     expect(srt).toBe('1\n00:00:00,000 --> 00:00:01,000\n手水舎\n\n2\n00:00:04,000 --> 00:00:05,000\nMain hall\n');
   });
 });
@@ -37,7 +40,7 @@ describe('generateYouTubeDescription', () => {
         { id: '2', timeSec: 75.9, title: { ja: '拝殿', en: 'Main hall' } },
         { id: '1', timeSec: 0, title: { ja: 'はじめに', en: 'Intro' } },
       ],
-      '戸隠神社'
+      '戸隠神社',
     );
     expect(text).toContain('00:00 はじめに\n01:15 拝殿');
   });

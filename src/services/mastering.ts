@@ -78,7 +78,7 @@ export class PeakLimiter {
     private readonly channelCount: number,
     sampleRate: number,
     private readonly gain: number,
-    ceilingDb = PEAK_CEILING_DB
+    ceilingDb = PEAK_CEILING_DB,
   ) {
     this.ceiling = dbToGain(ceilingDb);
     this.lookahead = Math.max(1, Math.round(LOOKAHEAD_SEC * sampleRate));
@@ -178,7 +178,7 @@ export function applyGainWithLimiter(
   channels: Float32Array[],
   sampleRate: number,
   gain: number,
-  ceilingDb = PEAK_CEILING_DB
+  ceilingDb = PEAK_CEILING_DB,
 ): void {
   const length = channels[0]?.length ?? 0;
   const limiter = new PeakLimiter(channels.length, sampleRate, gain, ceilingDb);
@@ -307,7 +307,7 @@ export async function planMastering(
   readMix: MixReader,
   channelCount: number,
   sampleRate: number,
-  targetLufs: number | null
+  targetLufs: number | null,
 ): Promise<MasteringPlan> {
   if (targetLufs === null) return { stagesDb: [0] };
 
@@ -349,7 +349,7 @@ export class MasteringChain {
   constructor(
     channelCount: number,
     sampleRate: number,
-    private readonly plan: MasteringPlan
+    private readonly plan: MasteringPlan,
   ) {
     this.limiters = plan.stagesDb.map((db) => new PeakLimiter(channelCount, sampleRate, dbToGain(db)));
     this.meter = new LoudnessMeter(channelCount);

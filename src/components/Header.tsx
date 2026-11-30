@@ -117,7 +117,11 @@ export const Header: React.FC<HeaderProps> = ({
             onChange={(e) => {
               const selected = shrinePresets.find((p) => p.id === e.target.value);
               if (selected) {
-                if (window.confirm(`聖地プリセット「${selected.name}」を読み込みますか？ 現在の編集内容は上書きされます。`)) {
+                if (
+                  window.confirm(
+                    `聖地プリセット「${selected.name}」を読み込みますか？ 現在の編集内容は上書きされます。`,
+                  )
+                ) {
                   onUpdateProject({ ...selected.data, updatedAt: new Date().toISOString() });
                 }
               }
@@ -127,7 +131,9 @@ export const Header: React.FC<HeaderProps> = ({
             className="hidden min-[1400px]:block shrink-0 bg-[#151a23] hover:bg-[#1c2432] text-xs text-[#E8D595] border border-[#2c3747] rounded px-2 py-1 outline-none cursor-pointer max-w-[150px] truncate"
             title="神社・聖地プリセットを読み込み"
           >
-            <option value="" disabled>聖地プリセット読込</option>
+            <option value="" disabled>
+              聖地プリセット読込
+            </option>
             {shrinePresets.map((preset) => (
               <option key={preset.id} value={preset.id} className="bg-[#121620]">
                 {preset.name}
@@ -171,8 +177,12 @@ export const Header: React.FC<HeaderProps> = ({
             className="bg-transparent text-xs text-[#F7F6F2] outline-none cursor-pointer"
             title="プレビュー表示言語 (多言語字幕の確認)"
           >
-            <option value="ja" className="bg-[#151a23]">日本語 (JA)</option>
-            <option value="en" className="bg-[#151a23]">English (EN)</option>
+            <option value="ja" className="bg-[#151a23]">
+              日本語 (JA)
+            </option>
+            <option value="en" className="bg-[#151a23]">
+              English (EN)
+            </option>
           </select>
         </div>
 
@@ -223,7 +233,13 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Upload className="w-3.5 h-3.5 text-[#A0AEC0]" />
             <span className="hidden lg:inline">読込</span>
-            <input aria-label="プロジェクトファイル（JSON）" type="file" accept=".json" onChange={handleLoadJson} className="hidden" />
+            <input
+              aria-label="プロジェクトファイル（JSON）"
+              type="file"
+              accept=".json"
+              onChange={handleLoadJson}
+              className="hidden"
+            />
           </label>
         </div>
 

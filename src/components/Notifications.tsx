@@ -15,9 +15,7 @@ export const Notifications: React.FC = () => {
             key={notice.id}
             role={isError ? 'alert' : 'status'}
             className={`pointer-events-auto w-80 max-w-[calc(100vw-2rem)] rounded-lg border p-3 text-xs shadow-2xl flex items-start space-x-2 ${
-              isError
-                ? 'bg-[#2a1214] border-[#7f2a2a] text-red-100'
-                : 'bg-[#141b26] border-[#2c3747] text-[#E6E4DF]'
+              isError ? 'bg-[#2a1214] border-[#7f2a2a] text-red-100' : 'bg-[#141b26] border-[#2c3747] text-[#E6E4DF]'
             }`}
           >
             {isError ? (

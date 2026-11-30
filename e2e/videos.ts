@@ -21,16 +21,20 @@ export interface TestVideo {
 
 const ORIGIN = 'https://fixtures.test';
 // The library's single-file build, as installed for the app
-const mediabunnyBundle = () => readFileSync(new URL('../node_modules/mediabunny/dist/bundles/mediabunny.min.mjs', import.meta.url));
+const mediabunnyBundle = () =>
+  readFileSync(new URL('../node_modules/mediabunny/dist/bundles/mediabunny.min.mjs', import.meta.url));
 
-export async function makeVideos(browser: Browser, videos: TestVideo[]): Promise<{ name: string; mimeType: string; buffer: Buffer }[]> {
+export async function makeVideos(
+  browser: Browser,
+  videos: TestVideo[],
+): Promise<{ name: string; mimeType: string; buffer: Buffer }[]> {
   const page = await browser.newPage();
   try {
     // A secure page of its own (WebCodecs needs one) that can load the library from the same origin
     await page.route(`${ORIGIN}/**`, (route) =>
       route.request().url().endsWith('.mjs')
         ? route.fulfill({ contentType: 'text/javascript', body: mediabunnyBundle() })
-        : route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>fixtures</title>' })
+        : route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>fixtures</title>' }),
     );
     await page.goto(`${ORIGIN}/`);
     const encoded = await page.evaluate(
@@ -77,12 +81,13 @@ export async function makeVideos(browser: Browser, videos: TestVideo[]): Promise
 
           const bytes = new Uint8Array(output.target.buffer);
           let binary = '';
-          for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+          for (let i = 0; i < bytes.length; i += 0x8000)
+            binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
           results.push(btoa(binary));
         }
         return results;
       },
-      { url: `${ORIGIN}/mediabunny.mjs`, videos }
+      { url: `${ORIGIN}/mediabunny.mjs`, videos },
     );
     return videos.map((v, i) => {
       const buffer = Buffer.from(encoded[i], 'base64');
@@ -97,7 +102,7 @@ export async function makeVideos(browser: Browser, videos: TestVideo[]): Promise
 /** Write `date` into the movie header (moov/mvhd), where mediabunny puts the time the file was made */
 function setCreationTime(mp4: Buffer, date: Date) {
   const find = (type: string, start: number, end: number) => {
-    for (let pos = start; pos + 8 <= end; ) {
+    for (let pos = start; pos + 8 <= end;) {
       const size = mp4.readUInt32BE(pos);
       if (mp4.toString('latin1', pos + 4, pos + 8) === type) return { start: pos + 8, end: pos + size };
       if (size < 8) break;

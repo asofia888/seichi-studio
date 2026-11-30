@@ -9,16 +9,7 @@ import type {
 } from '../../services/videoExporter';
 import { LOUDNESS_PROFILES } from '../../services/audioEngine';
 import { PEAK_CEILING_DB } from '../../services/mastering';
-import {
-  X,
-  Film,
-  Download,
-  Check,
-  RefreshCw,
-  AlertCircle,
-  Globe,
-  Volume2,
-} from 'lucide-react';
+import { X, Film, Download, Check, RefreshCw, AlertCircle, Globe, Volume2 } from 'lucide-react';
 import { useDialog } from './useDialog';
 
 /** File System Access API (Chrome / Edge): lets the export write straight into a file the user picks */
@@ -51,7 +42,8 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(1)}`;
 
 /** e.g. "音量 -14.0 LUFS（+3.2 dB）・ピーク -1.6 dBFS" */
 function describeSoundtrack(levels: SoundtrackLevels): string {
-  const loudness = levels.lufs === null ? '音量 測定できず（音が小さすぎるか短すぎます）' : `音量 ${levels.lufs.toFixed(1)} LUFS`;
+  const loudness =
+    levels.lufs === null ? '音量 測定できず（音が小さすぎるか短すぎます）' : `音量 ${levels.lufs.toFixed(1)} LUFS`;
   const gain = levels.gainDb !== 0 ? `（${signed(levels.gainDb)} dB）` : '';
   const peak = Number.isFinite(levels.peakDb) ? `・ピーク ${levels.peakDb.toFixed(1)} dBFS` : '';
   return `${loudness}${gain}${peak}`;
@@ -72,11 +64,7 @@ interface FinishedExport {
   soundtrack: SoundtrackLevels | null;
 }
 
-export const ExportModal: React.FC<ExportModalProps> = ({
-  isOpen,
-  onClose,
-  project,
-}) => {
+export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose, project }) => {
   const [exportLang, setExportLang] = useState<SupportedLanguage>('ja');
   const [loudness, setLoudness] = useState<LoudnessChoice>('youtube');
   const [resolution, setResolution] = useState<ExportResolution>('1080p');
@@ -148,7 +136,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
       const result = await exportProjectVideo(project, { ...settings, format, destination }, setProgress, abort.signal);
       if (!result.blob) {
-        setFinished({ url: null, fileName, formatLabel: result.formatLabel, warnings: result.warnings, soundtrack: result.soundtrack });
+        setFinished({
+          url: null,
+          fileName,
+          formatLabel: result.formatLabel,
+          warnings: result.warnings,
+          soundtrack: result.soundtrack,
+        });
         return;
       }
 
@@ -179,7 +173,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   };
 
   return (
-    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="動画書き出し" className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label="動画書き出し"
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+    >
       <div className="bg-[#121620] border border-[#2b384c] rounded-xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-5 space-y-5 shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#212937] pb-3">
@@ -264,7 +265,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         </div>
         {resolution === '2160p' && (
           <p className="text-[11px] text-amber-300/80 -mt-3">
-            4K は書き出しに時間がかかり、パソコンによっては対応していません。写真・動画素材も 4K 以上だときれいに仕上がります。
+            4K は書き出しに時間がかかり、パソコンによっては対応していません。写真・動画素材も 4K
+            以上だときれいに仕上がります。
           </p>
         )}
         {canSaveToFile && (
@@ -341,7 +343,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     : 'bg-[#151c27] border-[#273447] text-gray-400 hover:text-white'
                 }`}
               >
-                <div className="text-xs truncate">{choice === 'off' ? 'そろえない' : LOUDNESS_PROFILES[choice].name}</div>
+                <div className="text-xs truncate">
+                  {choice === 'off' ? 'そろえない' : LOUDNESS_PROFILES[choice].name}
+                </div>
                 <div className="text-[11px] font-mono opacity-80">
                   {choice === 'off' ? 'ミックスのまま' : LOUDNESS_PROFILES[choice].badge}
                 </div>
@@ -349,7 +353,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             ))}
           </div>
           <p className="text-[11px] text-gray-400 leading-relaxed">
-            YouTube は -14 LUFS より大きい動画の音量を下げます。どれを選んでも、音割れを防ぐリミッター（ピーク {PEAK_CEILING_DB} dBFS）がかかります。
+            YouTube は -14 LUFS より大きい動画の音量を下げます。どれを選んでも、音割れを防ぐリミッター（ピーク{' '}
+            {PEAK_CEILING_DB} dBFS）がかかります。
           </p>
         </div>
 

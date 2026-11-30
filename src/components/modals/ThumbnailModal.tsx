@@ -2,11 +2,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { ProjectData } from '../../types';
 import { canvasRenderer } from '../../services/canvasRenderer';
 import { pictureAt, pictureLayers } from '../../services/composition';
-import {
-  X,
-  Download,
-  Camera,
-} from 'lucide-react';
+import { X, Download, Camera } from 'lucide-react';
 
 import { useDialog } from './useDialog';
 import { usePlayhead } from '../usePlayhead';
@@ -17,11 +13,7 @@ interface ThumbnailModalProps {
   project: ProjectData;
 }
 
-export const ThumbnailModal: React.FC<ThumbnailModalProps> = ({
-  isOpen,
-  onClose,
-  project,
-}) => {
+export const ThumbnailModal: React.FC<ThumbnailModalProps> = ({ isOpen, onClose, project }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   // The frame under the playhead is the background; while the dialog is closed it does not follow the playhead
   const currentTime = usePlayhead((time) => (isOpen ? time : 0));
@@ -42,7 +34,10 @@ export const ThumbnailModal: React.FC<ThumbnailModalProps> = ({
     if (!isOpen) return;
     for (const { clip } of pictureLayers(pictureAt(project, currentTime))) {
       if (clip.type === 'image' && clip.dataUrl) {
-        canvasRenderer.preloadImage(clip.dataUrl).then(() => setImageReadyTick((n) => n + 1)).catch(() => {});
+        canvasRenderer
+          .preloadImage(clip.dataUrl)
+          .then(() => setImageReadyTick((n) => n + 1))
+          .catch(() => {});
       }
     }
   }, [isOpen, project, currentTime]);
@@ -132,7 +127,20 @@ export const ThumbnailModal: React.FC<ThumbnailModalProps> = ({
       ctx.fillText(subtitle, tx, sy);
       ctx.restore();
     }
-  }, [isOpen, project, currentTime, title, subtitle, badge, fontSize, goldIntensity, isLandscape, width, height, imageReadyTick]);
+  }, [
+    isOpen,
+    project,
+    currentTime,
+    title,
+    subtitle,
+    badge,
+    fontSize,
+    goldIntensity,
+    isLandscape,
+    width,
+    height,
+    imageReadyTick,
+  ]);
 
   const dialogRef = useDialog(isOpen, onClose);
 
@@ -150,7 +158,14 @@ export const ThumbnailModal: React.FC<ThumbnailModalProps> = ({
   };
 
   return (
-    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="サムネイル作成" className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label="サムネイル作成"
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+    >
       <div className="bg-[#121620] border border-[#2b384c] rounded-xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="h-12 border-b border-[#212937] px-4 flex items-center justify-between">
@@ -171,10 +186,7 @@ export const ThumbnailModal: React.FC<ThumbnailModalProps> = ({
         <div className="flex-1 flex flex-col md:flex-row overflow-hidden p-4 gap-4">
           {/* Canvas Preview Area */}
           <div className="flex-1 bg-black rounded-lg border border-[#232c3d] flex items-center justify-center p-2 overflow-hidden">
-            <canvas
-              ref={canvasRef}
-              className="max-h-full max-w-full object-contain rounded shadow-lg"
-            />
+            <canvas ref={canvasRef} className="max-h-full max-w-full object-contain rounded shadow-lg" />
           </div>
 
           {/* Settings Sidebar */}
@@ -194,7 +206,9 @@ export const ThumbnailModal: React.FC<ThumbnailModalProps> = ({
               </div>
 
               <div>
-                <label htmlFor="thumb-field-2" className="text-gray-300 block mb-1">サブキャッチコピー</label>
+                <label htmlFor="thumb-field-2" className="text-gray-300 block mb-1">
+                  サブキャッチコピー
+                </label>
                 <input
                   id="thumb-field-2"
                   type="text"
@@ -205,7 +219,9 @@ export const ThumbnailModal: React.FC<ThumbnailModalProps> = ({
               </div>
 
               <div>
-                <label htmlFor="thumb-field-3" className="text-gray-300 block mb-1">朱印ラベル（バッジ）</label>
+                <label htmlFor="thumb-field-3" className="text-gray-300 block mb-1">
+                  朱印ラベル（バッジ）
+                </label>
                 <input
                   id="thumb-field-3"
                   type="text"
@@ -269,7 +285,9 @@ export const ThumbnailModal: React.FC<ThumbnailModalProps> = ({
               className="w-full py-2.5 bg-gradient-to-r from-[#D4AF37] to-[#E5C07B] hover:brightness-110 text-[#0B0D11] text-xs font-bold rounded shadow-lg flex items-center justify-center space-x-1.5 transition-all cursor-pointer"
             >
               <Download className="w-4 h-4 text-[#0B0D11]" />
-              <span>サムネイル画像を保存 ({width}x{height} PNG)</span>
+              <span>
+                サムネイル画像を保存 ({width}x{height} PNG)
+              </span>
             </button>
           </div>
         </div>

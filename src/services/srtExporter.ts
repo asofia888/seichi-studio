@@ -34,7 +34,11 @@ export function generateSRT(subtitles: MultilingualSubtitleItem[], lang: Support
   return srtEntries.join('\n');
 }
 
-export function downloadSRTFile(subtitles: MultilingualSubtitleItem[], lang: SupportedLanguage, projectTitle: string): void {
+export function downloadSRTFile(
+  subtitles: MultilingualSubtitleItem[],
+  lang: SupportedLanguage,
+  projectTitle: string,
+): void {
   const srtContent = generateSRT(subtitles, lang);
   const blob = new Blob([srtContent], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -51,10 +55,10 @@ export function downloadSRTFile(subtitles: MultilingualSubtitleItem[], lang: Sup
 export function generateYouTubeDescription(
   chapters: ChapterItem[],
   projectTitle: string,
-  sanctuaryInfo?: { name: string; address: string; deities?: string }
+  sanctuaryInfo?: { name: string; address: string; deities?: string },
 ): string {
   const sorted = [...chapters].sort((a, b) => a.timeSec - b.timeSec);
-  
+
   // YouTube requires the first timestamp to be 0:00 (or 00:00)
   const timestamps = sorted.map((ch) => {
     const mins = Math.floor(ch.timeSec / 60);
@@ -77,7 +81,7 @@ export function generateYouTubeDescription(
     '----------------------------------------',
     '心静かにご参拝ください。よろしければ高評価・チャンネル登録をお願いいたします。',
     '#神社巡り #聖地巡礼 #パワースポット #参拝 #日本の美',
-  ].filter(line => line !== null && line !== undefined);
+  ].filter((line) => line !== null && line !== undefined);
 
   return lines.join('\n');
 }

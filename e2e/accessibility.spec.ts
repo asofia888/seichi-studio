@@ -15,7 +15,10 @@ async function expectNoProblems(page: Page, where: string, scope = 'body') {
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
   const problems = violations.flatMap((v) =>
-    v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}\n    ${n.html.slice(0, 160)}\n    ${(n.failureSummary ?? '').split('\n').slice(1, 3).join(' / ').trim()}`)
+    v.nodes.map(
+      (n) =>
+        `${v.id}: ${n.target.join(' ')}\n    ${n.html.slice(0, 160)}\n    ${(n.failureSummary ?? '').split('\n').slice(1, 3).join(' / ').trim()}`,
+    ),
   );
   // Soft: one run lists what is wrong everywhere, not only in the first place it looks
   expect.soft(problems, `${where}に自動検査で見つかる問題がないこと`).toEqual([]);
@@ -34,7 +37,10 @@ test('どのタブの画面にも、自動検査で見つかる問題がない�
   // With something selected, the panels show their editing fields
   await timeline(page).getByTitle(FIRST_CLIP, { exact: true }).click();
   await expectNoProblems(page, 'クリップを選んだ「素材」タブ');
-  for (const [kind, name] of [['テロップ', /^テロップ「/], ['音声', /^(ナレーション|BGM|環境音)「/]] as const) {
+  for (const [kind, name] of [
+    ['テロップ', /^テロップ「/],
+    ['音声', /^(ナレーション|BGM|環境音)「/],
+  ] as const) {
     const items = timeline(page).getByRole('button', { name });
     expect(await items.count(), `タイムラインに${kind}がある`).toBeGreaterThan(0);
     for (let i = 0; i < Math.min(3, await items.count()); i++) {
@@ -75,7 +81,8 @@ test('ダイアログを開くとフォーカスが中に入り、Tab で外に�
 
   // Tab goes round inside the dialog, in both directions, however often it is pressed
   const handle = await dialog.elementHandle();
-  const focusIsInside = () => page.evaluate((root) => !!root && root.contains(document.activeElement) && document.activeElement !== root, handle);
+  const focusIsInside = () =>
+    page.evaluate((root) => !!root && root.contains(document.activeElement) && document.activeElement !== root, handle);
   for (let i = 0; i < 30; i++) {
     await page.keyboard.press('Tab');
     expect(await focusIsInside(), `Tab ${i + 1} 回目もダイアログの中`).toBe(true);
@@ -127,12 +134,18 @@ test('タブは矢印キーで切り替えられ、キーボードで選んだ�
   await expect(playheadTime(page)).toHaveText(stoppedAt!);
 });
 
-test('タイムラインのアイテムはキーボードで選べて、Alt+矢印で動かし、Alt+Shift+矢印で長さを変えられる', async ({ page }) => {
+test('タイムラインのアイテムはキーボードで選べて、Alt+矢印で動かし、Alt+Shift+矢印で長さを変えられる', async ({
+  page,
+}) => {
   await openApp(page);
   // The first telop of the sample project, and where it is, as the timeline says it
-  const item = timeline(page).getByRole('button', { name: /^テロップ「/ }).first();
+  const item = timeline(page)
+    .getByRole('button', { name: /^テロップ「/ })
+    .first();
   await expect(item).toHaveAttribute('aria-pressed', 'false');
-  const [, text, start, length] = (await item.getAttribute('aria-label'))!.match(/^テロップ「(.*)」 ([\d.]+)秒から([\d.]+)秒間$/s)!;
+  const [, text, start, length] = (await item.getAttribute('aria-label'))!.match(
+    /^テロップ「(.*)」 ([\d.]+)秒から([\d.]+)秒間$/s,
+  )!;
   const telop = { text, startTime: Number(start), duration: Number(length) };
 
   // Reach it with Tab and select it with Enter
@@ -148,24 +161,29 @@ test('タイムラインのアイテムはキーボードで選べて、Alt+矢�
   const close = (a: number, b: number) => Math.abs(a - b) < 0.001;
 
   // Three steps later, then one back
-  for (const key of ['Alt+ArrowRight', 'Alt+ArrowRight', 'Alt+ArrowRight', 'Alt+ArrowLeft']) await page.keyboard.press(key);
+  for (const key of ['Alt+ArrowRight', 'Alt+ArrowRight', 'Alt+ArrowRight', 'Alt+ArrowLeft'])
+    await page.keyboard.press(key);
   await expectSaved(
     page,
     (p) => close(p.subtitles.find((s) => s.text.ja === telop.text)!.startTime, telop.startTime + 0.2),
-    'テロップが 0.2 秒後ろへ動く'
+    'テロップが 0.2 秒後ろへ動く',
   );
   expect((await saved()).duration, '長さは変わらない').toBe(telop.duration);
 
   // Longer by two steps, shorter by one (after a pause: edits in quick succession undo as one step)
   await page.waitForTimeout(1200);
-  for (const key of ['Alt+Shift+ArrowRight', 'Alt+Shift+ArrowRight', 'Alt+Shift+ArrowLeft']) await page.keyboard.press(key);
+  for (const key of ['Alt+Shift+ArrowRight', 'Alt+Shift+ArrowRight', 'Alt+Shift+ArrowLeft'])
+    await page.keyboard.press(key);
   await expectSaved(
     page,
     (p) => close(p.subtitles.find((s) => s.text.ja === telop.text)!.duration, telop.duration + 0.1),
-    'テロップが 0.1 秒長くなる'
+    'テロップが 0.1 秒長くなる',
   );
   expect(close((await saved()).startTime, telop.startTime + 0.2), '位置は変わらない').toBe(true);
-  await expect(item).toHaveAttribute('aria-label', new RegExp(`${(telop.startTime + 0.2).toFixed(1)}秒から${(telop.duration + 0.1).toFixed(1)}秒間`));
+  await expect(item).toHaveAttribute(
+    'aria-label',
+    new RegExp(`${(telop.startTime + 0.2).toFixed(1)}秒から${(telop.duration + 0.1).toFixed(1)}秒間`),
+  );
 
   // Keys pressed in one go are one step for undo: the three presses that changed the length
   await page.keyboard.press('Control+z');
@@ -175,21 +193,25 @@ test('タイムラインのアイテムはキーボードで選べて、Alt+矢�
       const now = p.subtitles.find((s) => s.text.ja === telop.text)!;
       return close(now.duration, telop.duration) && close(now.startTime, telop.startTime + 0.2);
     },
-    '元に戻すと長さだけが元に戻る'
+    '元に戻すと長さだけが元に戻る',
   );
 
   // With nothing selected the keys say what to do instead of doing nothing
   await page.reload();
   await expect(timeline(page)).toBeVisible();
   await page.keyboard.press('Alt+ArrowRight');
-  await expect(page.getByText('動かすアイテム（クリップ、テロップ、音声）をタイムライン上で選択してください。')).toBeVisible();
+  await expect(
+    page.getByText('動かすアイテム（クリップ、テロップ、音声）をタイムライン上で選択してください。'),
+  ).toBeVisible();
 });
 
 test('動きを減らす設定のパソコンでは、アニメーションが止まる', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openApp(page);
   const durations = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('button')].slice(0, 40).map((el) => parseFloat(getComputedStyle(el).transitionDuration) || 0)
+    [...document.querySelectorAll<HTMLElement>('button')]
+      .slice(0, 40)
+      .map((el) => parseFloat(getComputedStyle(el).transitionDuration) || 0),
   );
   expect(Math.max(...durations), '切り替えの効果は一瞬で終わる').toBeLessThan(0.001);
 });

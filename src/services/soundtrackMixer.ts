@@ -7,7 +7,15 @@
  */
 import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from 'mediabunny';
 import { ProjectData } from '../types';
-import { downmixToStereo, MIX_SAMPLE_RATE, mixVoice, planSoundtrack, SourceSound, Voice, VoiceSource } from './soundtrack';
+import {
+  downmixToStereo,
+  MIX_SAMPLE_RATE,
+  mixVoice,
+  planSoundtrack,
+  SourceSound,
+  Voice,
+  VoiceSource,
+} from './soundtrack';
 
 /** Length of one block of the mix */
 export const MIX_BLOCK_SEC = 10;
@@ -71,7 +79,10 @@ async function openRanged(url: string, withDuration: boolean): Promise<OpenSourc
       async read(from, to) {
         try {
           const pieces: { buffer: AudioBuffer; at: number }[] = [];
-          for await (const { buffer, timestamp } of sink.buffers(first + Math.max(0, from - PREROLL_SEC), first + to + TAIL_SEC)) {
+          for await (const { buffer, timestamp } of sink.buffers(
+            first + Math.max(0, from - PREROLL_SEC),
+            first + to + TAIL_SEC,
+          )) {
             pieces.push({ buffer, at: timestamp - first });
           }
           if (pieces.length === 0) return null;
@@ -86,7 +97,10 @@ async function openRanged(url: string, withDuration: boolean): Promise<OpenSourc
           for (const { buffer, at } of pieces) {
             const offset = position(at);
             for (let c = 0; c < channelCount; c++) {
-              buffer.copyFromChannel(channels[c].subarray(offset, offset + buffer.length), Math.min(c, buffer.numberOfChannels - 1));
+              buffer.copyFromChannel(
+                channels[c].subarray(offset, offset + buffer.length),
+                Math.min(c, buffer.numberOfChannels - 1),
+              );
             }
           }
           return { channels: downmixToStereo(channels), sampleRate, start };
@@ -130,7 +144,7 @@ export class SoundtrackMixer {
     private readonly voices: Voice[],
     private readonly modes: Map<string, SourceMode | null>,
     duration: number,
-    private readonly warnings: string[]
+    private readonly warnings: string[],
   ) {
     this.totalSamples = Math.max(1, Math.ceil(duration * MIX_SAMPLE_RATE));
     this.blockCount = Math.ceil(this.totalSamples / BLOCK_SAMPLES);
@@ -161,7 +175,7 @@ export class SoundtrackMixer {
     const length = Math.max(0, Math.min(BLOCK_SAMPLES, this.totalSamples - from));
     const out = [new Float32Array(length), new Float32Array(length)];
     const active = this.voices.filter(
-      (voice) => voice.start * MIX_SAMPLE_RATE < from + length + 1 && voice.end * MIX_SAMPLE_RATE > from - 1
+      (voice) => voice.start * MIX_SAMPLE_RATE < from + length + 1 && voice.end * MIX_SAMPLE_RATE > from - 1,
     );
 
     // Let go of the files that have finished playing
@@ -216,7 +230,11 @@ export class SoundtrackMixer {
 
 /** Samples as an AudioBuffer, for the encoder */
 export function toAudioBuffer(channels: Float32Array[]): AudioBuffer {
-  const buffer = new AudioBuffer({ length: channels[0].length, numberOfChannels: channels.length, sampleRate: MIX_SAMPLE_RATE });
+  const buffer = new AudioBuffer({
+    length: channels[0].length,
+    numberOfChannels: channels.length,
+    sampleRate: MIX_SAMPLE_RATE,
+  });
   channels.forEach((samples, c) => buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, c));
   return buffer;
 }

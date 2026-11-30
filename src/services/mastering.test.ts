@@ -16,7 +16,10 @@ const CEILING = dbToGain(PEAK_CEILING_DB);
 
 /** A tone of `amplitude` lasting `seconds` */
 const tone = (amplitude: number, seconds: number, freq = 440) =>
-  Float32Array.from({ length: Math.round(seconds * RATE) }, (_, i) => amplitude * Math.sin((2 * Math.PI * freq * i) / RATE));
+  Float32Array.from(
+    { length: Math.round(seconds * RATE) },
+    (_, i) => amplitude * Math.sin((2 * Math.PI * freq * i) / RATE),
+  );
 
 describe('applyGainWithLimiter', () => {
   it('only applies the gain when nothing goes above the ceiling', () => {

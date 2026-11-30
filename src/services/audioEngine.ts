@@ -13,7 +13,7 @@ import { clipSpeed } from './composition';
 export function getSpeechSpans(
   audioTracks: AudioTrackItem[],
   videoClips: VideoClipItem[],
-  mutedTracks?: ProjectData['mutedTracks']
+  mutedTracks?: ProjectData['mutedTracks'],
 ): [number, number][] {
   const spans: [number, number][] = [];
   if (!mutedTracks?.narration) {
@@ -83,7 +83,7 @@ export function isNarrationAudibleAt(
   audioTracks: AudioTrackItem[],
   videoClips: VideoClipItem[],
   time: number,
-  mutedTracks?: ProjectData['mutedTracks']
+  mutedTracks?: ProjectData['mutedTracks'],
 ): boolean {
   return getSpeechSpans(audioTracks, videoClips, mutedTracks).some(([s, e]) => time >= s && time < e);
 }
@@ -114,7 +114,7 @@ export async function measureBufferLoudness(buffer: AudioBuffer): Promise<number
   // K-weighting, BS.1770-4 Table 1 (pre-filter) and Table 2 (RLB high-pass) at 48 kHz
   const preFilter = ctx.createIIRFilter(
     [1.53512485958697, -2.69169618940638, 1.19839281085285],
-    [1.0, -1.69065929318241, 0.73248077421585]
+    [1.0, -1.69065929318241, 0.73248077421585],
   );
   const rlbFilter = ctx.createIIRFilter([1.0, -2.0, 1.0], [1.0, -1.99004745483398, 0.99007225036621]);
   source.connect(preFilter).connect(rlbFilter).connect(ctx.destination);
@@ -201,7 +201,7 @@ class AudioEngine {
     isPlaying: boolean,
     audioTracks: AudioTrackItem[],
     videoClips: VideoClipItem[],
-    mutedTracks?: ProjectData['mutedTracks']
+    mutedTracks?: ProjectData['mutedTracks'],
   ) {
     this.init();
 
@@ -224,7 +224,7 @@ class AudioEngine {
       const isTrackMuted = mutedTracks && mutedTracks[track.type] === true;
 
       if (isPlaying && isInside && !isTrackMuted) {
-        const targetSeek = (currentTime - track.startTime) + (track.trimStart || 0);
+        const targetSeek = currentTime - track.startTime + (track.trimStart || 0);
         if (Math.abs(el.currentTime - targetSeek) > 0.25) {
           el.currentTime = Math.max(0, targetSeek);
         }
@@ -234,7 +234,7 @@ class AudioEngine {
         // Calculate fade-in and fade-out multipliers
         let fadeMultiplier = 1.0;
         const elapsedInClip = currentTime - track.startTime;
-        const remainingInClip = (track.startTime + track.duration) - currentTime;
+        const remainingInClip = track.startTime + track.duration - currentTime;
 
         const fadeIn = track.fadeInSec ?? (track.type === 'bgm' || track.type === 'ambience' ? 1.5 : 0.05);
         if (fadeIn > 0 && elapsedInClip < fadeIn) {
@@ -252,7 +252,12 @@ class AudioEngine {
           const duckVal =
             track.autoDucking?.enabled === false
               ? 1
-              : duckGainAt(mergeSpans(speechSpans, ramp * 2), currentTime, track.autoDucking?.duckVolume ?? DEFAULT_DUCK_VOLUME, ramp);
+              : duckGainAt(
+                  mergeSpans(speechSpans, ramp * 2),
+                  currentTime,
+                  track.autoDucking?.duckVolume ?? DEFAULT_DUCK_VOLUME,
+                  ramp,
+                );
           el.volume = Math.max(0, Math.min(1, track.volume * duckVal * fadeMultiplier));
         } else {
           el.volume = Math.max(0, Math.min(1, track.volume * fadeMultiplier));

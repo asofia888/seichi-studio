@@ -84,7 +84,7 @@ export interface CreatedBackup {
 export async function createBackup(
   project: ProjectData,
   onProgress?: (p: BackupProgress) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<CreatedBackup> {
   onProgress?.({ percentage: 0, statusText: '素材を集めています...' });
   const media: BackupMedia[] = [];
@@ -105,7 +105,9 @@ export async function createBackup(
 
     let blob = item.blobKey ? await getMediaBlob(item.blobKey).catch(() => null) : null;
     if (!blob && item.dataUrl?.startsWith('blob:')) {
-      blob = await fetch(item.dataUrl).then((r) => r.blob()).catch(() => null);
+      blob = await fetch(item.dataUrl)
+        .then((r) => r.blob())
+        .catch(() => null);
     }
     if (!blob) {
       missing.push(item.name);
@@ -168,7 +170,7 @@ export interface RestoredBackup {
 export async function restoreBackup(
   archive: Blob,
   onProgress?: (p: BackupProgress) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<RestoredBackup> {
   onProgress?.({ percentage: 0, statusText: 'バックアップを開いています...' });
   const notABackup = () => new BackupError('このファイルは、このアプリのバックアップ（.sacred.zip）ではありません。');
@@ -190,11 +192,13 @@ export async function restoreBackup(
     throw e;
   }
   if (typeof manifest.version === 'number' && manifest.version > BACKUP_VERSION) {
-    throw new BackupError('このバックアップは新しいバージョンのアプリで作られています。アプリを更新してからお試しください。');
+    throw new BackupError(
+      'このバックアップは新しいバージョンのアプリで作られています。アプリを更新してからお試しください。',
+    );
   }
 
   const listed = (Array.isArray(manifest.media) ? manifest.media : []).filter(
-    (m): m is BackupMedia => typeof m?.key === 'string' && typeof m?.file === 'string'
+    (m): m is BackupMedia => typeof m?.key === 'string' && typeof m?.file === 'string',
   );
   const totalBytes = listed.reduce((sum, m) => sum + (Number(m.size) || 0), 0);
   let doneBytes = 0;

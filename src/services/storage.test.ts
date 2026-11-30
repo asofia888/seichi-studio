@@ -20,18 +20,16 @@ const file = (name: string, lastModified = 1) => new File([`contents of ${name}`
 
 const projectUsing = (...blobKeys: string[]) =>
   makeProject({
-    videoClips: blobKeys.map(
-      (blobKey, i): VideoClipItem => ({
-        id: `clip${i}`,
-        name: blobKey,
-        type: 'video',
-        blobKey,
-        startTime: i * 5,
-        duration: 5,
-        trimStart: 0,
-        trimEnd: 5,
-      })
-    ),
+    videoClips: blobKeys.map((blobKey, i): VideoClipItem => ({
+      id: `clip${i}`,
+      name: blobKey,
+      type: 'video',
+      blobKey,
+      startTime: i * 5,
+      duration: 5,
+      trimStart: 0,
+      trimEnd: 5,
+    })),
   });
 
 const isStored = async (key: string) => (await storage.getMediaBlob(key)) !== null;
@@ -108,7 +106,7 @@ describe('cleanUpUnusedMedia', () => {
     expect(await isStored(nobodys)).toBe(false);
   });
 
-  it('lets go of a deleted project\'s files after the grace period', async () => {
+  it("lets go of a deleted project's files after the grace period", async () => {
     const key = await storage.saveMediaFile(file('a.mp4'));
     await storage.saveProjectToStorage(projectUsing(key), 'old project');
     await storage.cleanUpUnusedMedia(projectUsing(), 0);

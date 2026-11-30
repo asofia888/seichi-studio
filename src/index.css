@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 /* Whatever is reached with the keyboard shows where the focus is (mouse clicks do not show it) */
 :focus-visible {

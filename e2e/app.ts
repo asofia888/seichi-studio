@@ -62,16 +62,21 @@ export async function savedProject(page: Page): Promise<ProjectData | null> {
             get.onerror = () => reject(get.error);
           };
         };
-      })
+      }),
   );
 }
 
 /** Wait until the saved project satisfies `check` (saving happens shortly after each edit) */
 export async function expectSaved(page: Page, check: (project: ProjectData) => boolean, message: string) {
-  await expect.poll(async () => {
-    const project = await savedProject(page);
-    return project !== null && check(project);
-  }, { message }).toBe(true);
+  await expect
+    .poll(
+      async () => {
+        const project = await savedProject(page);
+        return project !== null && check(project);
+      },
+      { message },
+    )
+    .toBe(true);
 }
 
 /** Load a project file with the header's 読込 button */

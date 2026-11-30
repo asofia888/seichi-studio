@@ -35,14 +35,7 @@ import { ShortcutsModal } from './components/modals/ShortcutsModal';
 import { AutoEditModal } from './components/modals/AutoEditModal';
 import { ProjectsModal } from './components/modals/ProjectsModal';
 
-import {
-  Film,
-  Type,
-  Globe,
-  MapPin,
-  Mic,
-  ListOrdered,
-} from 'lucide-react';
+import { Film, Type, Globe, MapPin, Mic, ListOrdered } from 'lucide-react';
 
 type SidebarTab = 'media' | 'telop' | 'translation' | 'access' | 'audio' | 'chapters';
 
@@ -237,7 +230,13 @@ export default function App() {
       ) {
         return;
       }
-      const selectedKind: TimelineItemKind | null = selectedClipId ? 'clip' : selectedSubId ? 'subtitle' : selectedAudioId ? 'audio' : null;
+      const selectedKind: TimelineItemKind | null = selectedClipId
+        ? 'clip'
+        : selectedSubId
+          ? 'subtitle'
+          : selectedAudioId
+            ? 'audio'
+            : null;
       if (e.code === 'Space' || (e.code === 'KeyK' && !e.ctrlKey && !e.metaKey && !e.altKey)) {
         e.preventDefault();
         setIsPlaying((prev) => {
@@ -253,7 +252,9 @@ export default function App() {
           return;
         }
         const delta = e.code === 'ArrowLeft' ? -KEYBOARD_EDIT_STEP_SEC : KEYBOARD_EDIT_STEP_SEC;
-        const edited = e.shiftKey ? resizeItem(project, selectedKind, id, delta) : nudgeItem(project, selectedKind, id, delta);
+        const edited = e.shiftKey
+          ? resizeItem(project, selectedKind, id, delta)
+          : nudgeItem(project, selectedKind, id, delta);
         if (edited) handleUpdateProject({ ...edited, updatedAt: new Date().toISOString() });
       } else if (e.code === 'ArrowLeft') {
         e.preventDefault();
@@ -357,7 +358,10 @@ export default function App() {
         // If saving fails, the take is still usable in this session.
         const blobKey = `narration_${Date.now()}`;
         await saveMediaBlob(blobKey, blob).catch(() =>
-          notify('録音をブラウザに保存できませんでした。ページを再読み込みすると、この録音は鳴らなくなります。', 'error')
+          notify(
+            '録音をブラウザに保存できませんでした。ページを再読み込みすると、この録音は鳴らなくなります。',
+            'error',
+          ),
         );
 
         const newNarration = {
@@ -453,12 +457,12 @@ export default function App() {
       e.key === 'ArrowRight'
         ? (index + 1) % SIDEBAR_TABS.length
         : e.key === 'ArrowLeft'
-        ? (index + SIDEBAR_TABS.length - 1) % SIDEBAR_TABS.length
-        : e.key === 'Home'
-        ? 0
-        : e.key === 'End'
-        ? SIDEBAR_TABS.length - 1
-        : -1;
+          ? (index + SIDEBAR_TABS.length - 1) % SIDEBAR_TABS.length
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? SIDEBAR_TABS.length - 1
+              : -1;
     if (next < 0 || e.altKey) return;
     e.preventDefault();
     e.stopPropagation();
@@ -536,7 +540,12 @@ export default function App() {
           </div>
 
           {/* Panel Content Body */}
-          <div id="sidebar-panel" role="tabpanel" aria-labelledby={`tab-${activeTab}`} className="flex-1 overflow-y-auto">
+          <div
+            id="sidebar-panel"
+            role="tabpanel"
+            aria-labelledby={`tab-${activeTab}`}
+            className="flex-1 overflow-y-auto"
+          >
             {activeTab === 'media' && (
               <MediaPanel
                 project={project}
@@ -554,17 +563,10 @@ export default function App() {
               />
             )}
             {activeTab === 'translation' && (
-              <TranslationPanel
-                project={project}
-                onUpdateProject={handleUpdateProject}
-              />
+              <TranslationPanel project={project} onUpdateProject={handleUpdateProject} />
             )}
             {activeTab === 'access' && (
-              <AccessCardPanel
-                project={project}
-                onUpdateProject={handleUpdateProject}
-                previewLang={previewLang}
-              />
+              <AccessCardPanel project={project} onUpdateProject={handleUpdateProject} previewLang={previewLang} />
             )}
             {activeTab === 'audio' && (
               <AudioPanel
@@ -576,12 +578,7 @@ export default function App() {
                 onSelectAudio={(id) => selectItem('audio', id)}
               />
             )}
-            {activeTab === 'chapters' && (
-              <ChaptersPanel
-                project={project}
-                onUpdateProject={handleUpdateProject}
-              />
-            )}
+            {activeTab === 'chapters' && <ChaptersPanel project={project} onUpdateProject={handleUpdateProject} />}
           </div>
         </div>
 
@@ -630,22 +627,11 @@ export default function App() {
       />
 
       {/* Modals */}
-      <ThumbnailModal
-        isOpen={isThumbnailOpen}
-        onClose={() => setIsThumbnailOpen(false)}
-        project={project}
-      />
+      <ThumbnailModal isOpen={isThumbnailOpen} onClose={() => setIsThumbnailOpen(false)} project={project} />
 
-      <ExportModal
-        isOpen={isExportOpen}
-        onClose={() => setIsExportOpen(false)}
-        project={project}
-      />
+      <ExportModal isOpen={isExportOpen} onClose={() => setIsExportOpen(false)} project={project} />
 
-      <ShortcutsModal
-        isOpen={isShortcutsOpen}
-        onClose={() => setIsShortcutsOpen(false)}
-      />
+      <ShortcutsModal isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} />
 
       <ProjectsModal
         isOpen={isProjectsOpen}

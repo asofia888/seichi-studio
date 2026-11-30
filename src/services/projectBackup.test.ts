@@ -43,7 +43,9 @@ const narration = (id: string, blobKey: string): AudioTrackItem => ({
 
 /** A project with a video used twice, a recording, and a photo kept inside the project itself */
 async function storeProject(): Promise<ProjectData> {
-  const video = await storage.saveMediaFile(new File(['the video'], '参道.mp4', { type: 'video/mp4', lastModified: 5 }));
+  const video = await storage.saveMediaFile(
+    new File(['the video'], '参道.mp4', { type: 'video/mp4', lastModified: 5 }),
+  );
   await storage.saveMediaBlob('narration_1', new Blob(['the voice'], { type: 'audio/webm' }));
   return makeProject({
     title: '戸隠神社 奥社',
@@ -117,9 +119,7 @@ describe('createBackup / restoreBackup', () => {
     const created = await backup.createBackup(await storeProject());
     const entries = await zip.readZip(created.blob);
     const renamed = await zip.buildZip(
-      await Promise.all(
-        entries.map(async (e) => ({ name: e.name.replace('参道', '???'), data: await e.blob() }))
-      )
+      await Promise.all(entries.map(async (e) => ({ name: e.name.replace('参道', '???'), data: await e.blob() }))),
     );
 
     await emptyBrowser();

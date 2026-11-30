@@ -13,7 +13,18 @@ import {
 import { BackupProgress, createBackup, downloadBlob, restoreBackup } from '../../services/projectBackup';
 import { notify } from '../../services/notifications';
 import { useDialog } from './useDialog';
-import { X, FolderOpen, FilePlus2, Archive, Copy, Trash2, Upload, ShieldCheck, ShieldAlert, RefreshCw } from 'lucide-react';
+import {
+  X,
+  FolderOpen,
+  FilePlus2,
+  Archive,
+  Copy,
+  Trash2,
+  Upload,
+  ShieldCheck,
+  ShieldAlert,
+  RefreshCw,
+} from 'lucide-react';
 
 interface ProjectsModalProps {
   isOpen: boolean;
@@ -111,7 +122,7 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
       if (backup.missing.length > 0) {
         notify(
           `次の素材はこのブラウザに残っていなかったため、バックアップに入っていません:\n${backup.missing.join('、')}`,
-          'error'
+          'error',
         );
       } else {
         notify(`「${backup.fileName}」を保存しました（${formatBytes(backup.blob.size)}）。`);
@@ -125,7 +136,10 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
     run(async (signal) => {
       const restored = await restoreBackup(file, setBusy, signal);
       if (restored.missing.length > 0) {
-        notify(`次の素材を取り込めませんでした（保存領域の空きをご確認ください）:\n${restored.missing.join('、')}`, 'error');
+        notify(
+          `次の素材を取り込めませんでした（保存領域の空きをご確認ください）:\n${restored.missing.join('、')}`,
+          'error',
+        );
       }
       if (await onOpenProject(restored.slotId)) {
         notify(`バックアップから「${restored.title}」を読み込みました。`);
@@ -162,7 +176,7 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
     const isProtected = await requestPersistentStorage(true);
     if (!isProtected) {
       notify(
-        'ブラウザが保護を許可しませんでした。このページをブックマークに追加してから、もう一度お試しください。大事なプロジェクトは「バックアップ」でファイルに残してください。'
+        'ブラウザが保護を許可しませんでした。このページをブックマークに追加してから、もう一度お試しください。大事なプロジェクトは「バックアップ」でファイルに残してください。',
       );
     }
     setStorage(await getStorageStatus());
@@ -188,7 +202,11 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
             <span>プロジェクト</span>
           </div>
           {!busy && (
-            <button onClick={onClose} aria-label="閉じる" className="p-1 text-gray-400 hover:text-white rounded transition-colors">
+            <button
+              onClick={onClose}
+              aria-label="閉じる"
+              className="p-1 text-gray-400 hover:text-white rounded transition-colors"
+            >
               <X className="w-5 h-5" />
             </button>
           )}
@@ -351,7 +369,9 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
             {storage.usage !== null && (
               <div>
                 このブラウザでの保存量: <span className="font-mono text-white">{formatBytes(storage.usage)}</span>
-                {storage.quota !== null && <span className="text-gray-400">（上限の目安 {formatBytes(storage.quota)}）</span>}
+                {storage.quota !== null && (
+                  <span className="text-gray-400">（上限の目安 {formatBytes(storage.quota)}）</span>
+                )}
               </div>
             )}
             {storage.isPersistent === true && (

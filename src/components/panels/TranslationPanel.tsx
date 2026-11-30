@@ -12,27 +12,14 @@ import {
 } from '../../services/claudeApi';
 import { downloadSRTFile } from '../../services/srtExporter';
 import { notify } from '../../services/notifications';
-import {
-  Key,
-  BookOpen,
-  Sparkles,
-  Download,
-  Plus,
-  Trash2,
-  Check,
-  RefreshCw,
-  FileText,
-} from 'lucide-react';
+import { Key, BookOpen, Sparkles, Download, Plus, Trash2, Check, RefreshCw, FileText } from 'lucide-react';
 
 interface TranslationPanelProps {
   project: ProjectData;
   onUpdateProject: (update: ProjectUpdate) => void;
 }
 
-export const TranslationPanel: React.FC<TranslationPanelProps> = ({
-  project,
-  onUpdateProject,
-}) => {
+export const TranslationPanel: React.FC<TranslationPanelProps> = ({ project, onUpdateProject }) => {
   const [apiKeyInput, setApiKeyInput] = useState(() => loadClaudeSettings().apiKey);
   const [savedApiKey, setSavedApiKey] = useState(() => loadClaudeSettings().apiKey);
   const [model, setModel] = useState<ClaudeModelId>(() => loadClaudeSettings().model);
@@ -120,7 +107,7 @@ export const TranslationPanel: React.FC<TranslationPanelProps> = ({
     let translated = new Map<string, string>();
     try {
       translated = await translateLinesWithClaude(lines, savedApiKey, model, project.glossary, (done) =>
-        setStatusMessage(`Claude APIで英語に翻訳中... (${done} / ${lines.length}行)`)
+        setStatusMessage(`Claude APIで英語に翻訳中... (${done} / ${lines.length}行)`),
       );
       setStatusMessage('すべての解説テロップの英語翻訳が完了しました！');
       setTimeout(() => setStatusMessage(null), 4000);
@@ -297,7 +284,9 @@ export const TranslationPanel: React.FC<TranslationPanelProps> = ({
           {isTranslatingAll ? (
             <>
               <RefreshCw className="w-4 h-4 animate-spin text-[#0B0D11]" />
-              <span>翻訳中 ({translatingIndex !== null ? `${translatingIndex + 1}/${project.subtitles.length}` : ''})...</span>
+              <span>
+                翻訳中 ({translatingIndex !== null ? `${translatingIndex + 1}/${project.subtitles.length}` : ''})...
+              </span>
             </>
           ) : (
             <>
@@ -340,10 +329,7 @@ export const TranslationPanel: React.FC<TranslationPanelProps> = ({
 
         <div className="space-y-3">
           {project.subtitles.map((sub, idx) => (
-            <div
-              key={sub.id}
-              className="bg-[#121620] border border-[#212a38] rounded-lg p-3 space-y-2 text-xs"
-            >
+            <div key={sub.id} className="bg-[#121620] border border-[#212a38] rounded-lg p-3 space-y-2 text-xs">
               <div className="flex items-center justify-between text-xs text-[#94A3B8] border-b border-[#1b222e] pb-1.5">
                 <span className="font-mono text-[#D4AF37]">
                   #{idx + 1} ({sub.startTime}s - {(sub.startTime + sub.duration).toFixed(1)}s)

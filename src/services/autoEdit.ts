@@ -142,7 +142,7 @@ function pickScenery(
   videos: VideoAnalysis[],
   free: [number, number][][],
   budget: number,
-  shotLength: number
+  shotLength: number,
 ): PlannedSegment[] {
   const scorers = videos.map(createWindowScorer);
   const freeLength = free.map(totalLength);
@@ -163,7 +163,10 @@ function pickScenery(
       shot = budget / count;
       const bestScore = (i: number) =>
         Math.max(...free[i].map(([s, e]) => bestWindow(scorers[i], s, e, Math.min(shot, e - s)).score));
-      chosen = [...eligible].sort((a, b) => bestScore(b) - bestScore(a)).slice(0, count).sort((a, b) => a - b);
+      chosen = [...eligible]
+        .sort((a, b) => bestScore(b) - bestScore(a))
+        .slice(0, count)
+        .sort((a, b) => a - b);
     }
   }
 
@@ -315,7 +318,7 @@ function buildProject(
   segments: PlannedSegment[],
   media: Map<number, { dataUrl: string; blobKey?: string }>,
   script: EditScript | null,
-  shrineName: string
+  shrineName: string,
 ): { project: ProjectData; telopCount: number; chapterCount: number; hasAccessCard: boolean } {
   const stamp = Date.now();
   const now = new Date().toISOString();
@@ -423,11 +426,13 @@ function buildProject(
             category: 'etiquette_tip',
             text,
             etiquetteTip: {
-              title: hasText(entry.tipTitle) ? orEnglish(entry.tipTitle) : { ja: '参拝の作法', en: 'Worship Etiquette' },
+              title: hasText(entry.tipTitle)
+                ? orEnglish(entry.tipTitle)
+                : { ja: '参拝の作法', en: 'Worship Etiquette' },
               detail: text,
             },
           }
-        : { id: `sub_${stamp}_${k}`, startTime: round2(start), duration: round2(dur), category: 'commentary', text }
+        : { id: `sub_${stamp}_${k}`, startTime: round2(start), duration: round2(dur), category: 'commentary', text },
     );
     telopCount++;
   });
@@ -455,7 +460,11 @@ function buildProject(
   addTerm(name.ja, name.en);
   for (const g of script?.glossary ?? []) addTerm(g.japanese, g.english);
 
-  const title = hasText(script?.videoTitle) ? script!.videoTitle.ja.trim() : name.ja ? `${name.ja} 参拝紀行` : base.title;
+  const title = hasText(script?.videoTitle)
+    ? script!.videoTitle.ja.trim()
+    : name.ja
+      ? `${name.ja} 参拝紀行`
+      : base.title;
 
   const project: ProjectData = {
     ...base,
@@ -494,7 +503,7 @@ export async function runAutoEdit(
   base: ProjectData,
   options: AutoEditOptions,
   onProgress: (p: AutoEditProgress) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<{ project: ProjectData; summary: AutoEditSummary }> {
   const warnings: string[] = [];
   const isLandscape = base.aspectRatio === '16:9';
@@ -509,8 +518,9 @@ export async function runAutoEdit(
     try {
       const result = await analyzeVideo(
         file,
-        (f) => onProgress({ percentage: Math.floor(((doneBytes + f * file.size) / totalBytes) * 70), statusText: status }),
-        signal
+        (f) =>
+          onProgress({ percentage: Math.floor(((doneBytes + f * file.size) / totalBytes) * 70), statusText: status }),
+        signal,
       );
       analyzed.push(result);
       warnings.push(...result.warnings);
@@ -527,9 +537,10 @@ export async function runAutoEdit(
   // 2. Recording order: by the recorded time when every video has one, otherwise by file name
   // (cameras number their files in order, e.g. IMG_0012.MOV, VID_20261008_101530.mp4)
   const orderedBy: AutoEditSummary['orderedBy'] = analyzed.every((v) => v.recordedAt) ? 'recordedAt' : 'fileName';
-  const byName = (a: VideoAnalysis, b: VideoAnalysis) => a.file.name.localeCompare(b.file.name, 'ja', { numeric: true });
+  const byName = (a: VideoAnalysis, b: VideoAnalysis) =>
+    a.file.name.localeCompare(b.file.name, 'ja', { numeric: true });
   const videos = [...analyzed].sort((a, b) =>
-    orderedBy === 'recordedAt' ? a.recordedAt!.getTime() - b.recordedAt!.getTime() || byName(a, b) : byName(a, b)
+    orderedBy === 'recordedAt' ? a.recordedAt!.getTime() - b.recordedAt!.getTime() || byName(a, b) : byName(a, b),
   );
 
   // 3. Which moments to use
@@ -563,13 +574,16 @@ export async function runAutoEdit(
         imageBase64: await captureFrameJpeg(videos[run.video].file, (longest.start + longest.end) / 2),
       });
     }
-    onProgress({ percentage: 82, statusText: 'Claude がテロップ・チャプター・案内を作成中...（1分ほどかかることがあります）' });
+    onProgress({
+      percentage: 82,
+      statusText: 'Claude がテロップ・チャプター・案内を作成中...（1分ほどかかることがあります）',
+    });
     try {
       script = await generateEditScript(
         { shrineName: options.shrineName, notes: options.notes, clips, glossary: base.glossary },
         options.claude.apiKey,
         options.claude.model,
-        signal
+        signal,
       );
     } catch (e) {
       if (signal?.aborted) throw e;
@@ -586,7 +600,9 @@ export async function runAutoEdit(
     const file = videos[index].file;
     // Running the automatic edit again reuses the copies already stored
     const blobKey = await saveMediaFile(file).catch(() => {
-      warnings.push(`「${file.name}」をブラウザに保存できませんでした。ページを再読み込みすると、この動画は表示されなくなります。`);
+      warnings.push(
+        `「${file.name}」をブラウザに保存できませんでした。ページを再読み込みすると、この動画は表示されなくなります。`,
+      );
       return undefined;
     });
     media.set(index, { dataUrl: URL.createObjectURL(file), blobKey });
@@ -595,7 +611,9 @@ export async function runAutoEdit(
   // 6. The project
   const built = buildProject(base, videos, segments, media, script, options.shrineName);
   if (!built.hasAccessCard && videos.every((v) => !v.location)) {
-    warnings.push('動画に撮影場所（GPS）が記録されていなかったため、アクセス案内カードは作りませんでした。「地図」タブから追加できます。');
+    warnings.push(
+      '動画に撮影場所（GPS）が記録されていなかったため、アクセス案内カードは作りませんでした。「地図」タブから追加できます。',
+    );
   }
   onProgress({ percentage: 100, statusText: '完成しました' });
 

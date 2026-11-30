@@ -7,7 +7,7 @@ const FOCUSABLE =
 function focusableIn(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
     // Not the hidden file inputs and the like
-    (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'
+    (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden',
   );
 }
 
@@ -20,7 +20,11 @@ function focusableIn(root: HTMLElement): HTMLElement[] {
  * - Esc closes it. Pass `canClose: false` while the dialog must stay (e.g. an export is
  *   running), so its progress cannot be hidden by accident.
  */
-export function useDialog<T extends HTMLElement = HTMLDivElement>(isOpen: boolean, onClose: () => void, canClose = true) {
+export function useDialog<T extends HTMLElement = HTMLDivElement>(
+  isOpen: boolean,
+  onClose: () => void,
+  canClose = true,
+) {
   const dialogRef = useRef<T | null>(null);
   const closeRef = useRef(onClose);
   const canCloseRef = useRef(canClose);

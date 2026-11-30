@@ -4,12 +4,7 @@
  * Handles Ken Burns photo pan/zoom, traditional shrine borders,
  * multi-language telops, etiquette tips, and access cards.
  */
-import {
-  ProjectData,
-  MultilingualSubtitleItem,
-  AccessCardItem,
-  SupportedLanguage,
-} from '../types';
+import { ProjectData, MultilingualSubtitleItem, AccessCardItem, SupportedLanguage } from '../types';
 import { audioEngine } from './audioEngine';
 import {
   clipSoundSpan,
@@ -79,8 +74,9 @@ export class CanvasRenderer {
   private wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
     const fits = (s: string) => ctx.measureText(s).width <= maxWidth;
     // Latin words (with their trailing space) stay whole; every other character is its own token
-    const tokens = (text.match(/[^\s　-鿿＀-￯]+\s*|\s+|[\s\S]/gu) || [])
-      .flatMap((t) => (fits(t.trimEnd()) ? [t] : Array.from(t))); // a word wider than a line is split anyway
+    const tokens = (text.match(/[^\s　-鿿＀-￯]+\s*|\s+|[\s\S]/gu) || []).flatMap((t) =>
+      fits(t.trimEnd()) ? [t] : Array.from(t),
+    ); // a word wider than a line is split anyway
 
     const lines: string[] = [];
     let line = '';
@@ -121,7 +117,7 @@ export class CanvasRenderer {
     maxWidth: number,
     font: string,
     size: number,
-    minSize: number
+    minSize: number,
   ) {
     let px = size;
     ctx.font = font.replace('{size}', String(px));
@@ -165,7 +161,7 @@ export class CanvasRenderer {
     currentTime: number,
     displayLang: SupportedLanguage = 'ja',
     isPlaying: boolean = false,
-    exportOptions?: ExportRenderOptions
+    exportOptions?: ExportRenderOptions,
   ) {
     const isLandscape = project.aspectRatio === '16:9';
     const W = isLandscape ? 1920 : 1080;
@@ -227,7 +223,7 @@ export class CanvasRenderer {
     const isSubtitlesMuted = project.mutedTracks?.subtitles === true;
     if (!isSubtitlesMuted) {
       const activeSubs = project.subtitles.filter(
-        (s) => currentTime >= s.startTime && currentTime < s.startTime + s.duration
+        (s) => currentTime >= s.startTime && currentTime < s.startTime + s.duration,
       );
 
       for (const sub of activeSubs) {
@@ -242,7 +238,7 @@ export class CanvasRenderer {
 
       // 6. Render Access Guide Card (simple pin map or uploaded map image + info)
       const activeAccessCard = project.accessCards.find(
-        (a) => currentTime >= a.startTime && currentTime < a.startTime + a.duration
+        (a) => currentTime >= a.startTime && currentTime < a.startTime + a.duration,
       );
       if (activeAccessCard) {
         this.renderAccessCard(ctx, activeAccessCard, currentTime, W, H, isLandscape, displayLang);
@@ -264,7 +260,7 @@ export class CanvasRenderer {
     W: number,
     H: number,
     isPlaying: boolean,
-    exportOptions?: ExportRenderOptions
+    exportOptions?: ExportRenderOptions,
   ) {
     if (!exportOptions) this.syncPreviewVideo(project, layer, currentTime, isPlaying);
 
@@ -335,7 +331,7 @@ export class CanvasRenderer {
     layer: PictureLayer,
     W: number,
     H: number,
-    exportOptions?: ExportRenderOptions
+    exportOptions?: ExportRenderOptions,
   ) {
     const clip = layer.clip;
 
@@ -397,7 +393,7 @@ export class CanvasRenderer {
     srcW: number,
     srcH: number,
     W: number,
-    H: number
+    H: number,
   ) {
     const srcRatio = srcW / srcH;
     let dw = W;
@@ -431,7 +427,7 @@ export class CanvasRenderer {
     W: number,
     H: number,
     isLandscape: boolean,
-    lang: SupportedLanguage
+    lang: SupportedLanguage,
   ) {
     ctx.save();
 
@@ -471,12 +467,30 @@ export class CanvasRenderer {
       const textRight = x + cardW - 30;
       ctx.fillStyle = '#FFFFFF';
       ctx.textAlign = 'left';
-      this.drawFittedText(ctx, name, x + 46, y + 62, textRight - (x + 46), `bold {size}px 'Shippori Mincho', 'Noto Serif JP', serif`, 42, 28);
+      this.drawFittedText(
+        ctx,
+        name,
+        x + 46,
+        y + 62,
+        textRight - (x + 46),
+        `bold {size}px 'Shippori Mincho', 'Noto Serif JP', serif`,
+        42,
+        28,
+      );
 
       // Location
       if (location) {
         ctx.fillStyle = '#D4AF37';
-        this.drawFittedText(ctx, `📍 ${location}`, x + 46, y + 104, textRight - (x + 46), `500 {size}px 'Noto Serif JP', serif`, 20, 15);
+        this.drawFittedText(
+          ctx,
+          `📍 ${location}`,
+          x + 46,
+          y + 104,
+          textRight - (x + 46),
+          `500 {size}px 'Noto Serif JP', serif`,
+          20,
+          15,
+        );
       }
 
       // Divider
@@ -491,7 +505,8 @@ export class CanvasRenderer {
       const deityLabel = lang === 'ja' ? '【御祭神】' : '【Deity】';
       const blessingLabel = lang === 'ja' ? '【ご利益】' : '【Blessing】';
       ctx.font = labelFont;
-      const valueX = x + 30 + Math.max(100, Math.max(ctx.measureText(deityLabel).width, ctx.measureText(blessingLabel).width) + 12);
+      const valueX =
+        x + 30 + Math.max(100, Math.max(ctx.measureText(deityLabel).width, ctx.measureText(blessingLabel).width) + 12);
 
       // Deity (御祭神)
       if (deity) {
@@ -499,7 +514,16 @@ export class CanvasRenderer {
         ctx.font = labelFont;
         ctx.fillText(deityLabel, x + 30, y + 162);
         ctx.fillStyle = '#F7F6F2';
-        this.drawFittedText(ctx, deity, valueX, y + 162, textRight - valueX, `500 {size}px 'Shippori Mincho', serif`, 21, 15);
+        this.drawFittedText(
+          ctx,
+          deity,
+          valueX,
+          y + 162,
+          textRight - valueX,
+          `500 {size}px 'Shippori Mincho', serif`,
+          21,
+          15,
+        );
       }
 
       // Blessings (ご利益)
@@ -508,7 +532,16 @@ export class CanvasRenderer {
         ctx.font = labelFont;
         ctx.fillText(blessingLabel, x + 30, y + 208);
         ctx.fillStyle = '#E8D595';
-        this.drawFittedText(ctx, blessing, valueX, y + 208, textRight - valueX, `500 {size}px 'Shippori Mincho', serif`, 20, 15);
+        this.drawFittedText(
+          ctx,
+          blessing,
+          valueX,
+          y + 208,
+          textRight - valueX,
+          `500 {size}px 'Shippori Mincho', serif`,
+          20,
+          15,
+        );
       }
     } else {
       // 9:16 Shorts Card: Centered compact shrine badge
@@ -533,7 +566,16 @@ export class CanvasRenderer {
 
       if (location) {
         ctx.fillStyle = '#D4AF37';
-        this.drawFittedText(ctx, `📍 ${location}`, W / 2, y + 115, textW, `500 {size}px 'Noto Serif JP', serif`, 24, 17);
+        this.drawFittedText(
+          ctx,
+          `📍 ${location}`,
+          W / 2,
+          y + 115,
+          textW,
+          `500 {size}px 'Noto Serif JP', serif`,
+          24,
+          17,
+        );
       }
 
       if (deity) {
@@ -562,7 +604,7 @@ export class CanvasRenderer {
     W: number,
     H: number,
     isLandscape: boolean,
-    lang: SupportedLanguage
+    lang: SupportedLanguage,
   ) {
     const text = sub.text[lang] || sub.text.ja || '';
     if (!text) return;
@@ -611,7 +653,16 @@ export class CanvasRenderer {
       ctx.shadowBlur = 4;
       ctx.fillStyle = 'rgba(212, 175, 55, 0.85)';
       const jaSize = Math.round(fontSize * 0.55);
-      this.drawFittedText(ctx, sub.text.ja, W / 2, bannerY - 12, W - 80, `400 {size}px 'Noto Serif JP', serif`, jaSize, 14);
+      this.drawFittedText(
+        ctx,
+        sub.text.ja,
+        W / 2,
+        bannerY - 12,
+        W - 80,
+        `400 {size}px 'Noto Serif JP', serif`,
+        jaSize,
+        14,
+      );
     }
 
     ctx.restore();
@@ -626,7 +677,7 @@ export class CanvasRenderer {
     W: number,
     H: number,
     isLandscape: boolean,
-    lang: SupportedLanguage
+    lang: SupportedLanguage,
   ) {
     ctx.save();
 
@@ -688,7 +739,7 @@ export class CanvasRenderer {
     W: number,
     H: number,
     isLandscape: boolean,
-    lang: SupportedLanguage
+    lang: SupportedLanguage,
   ) {
     ctx.save();
 
@@ -722,7 +773,16 @@ export class CanvasRenderer {
     ctx.fillStyle = '#FFFFFF';
     ctx.textAlign = 'center';
     const heading = lang === 'ja' ? `⛩️ ${title} 参拝アクセス案内` : `⛩️ Access to ${title}`;
-    this.drawFittedText(ctx, heading, W / 2, cardY + 65, cardW - 60, `bold {size}px 'Shippori Mincho', serif`, isLandscape ? 40 : 36, 24);
+    this.drawFittedText(
+      ctx,
+      heading,
+      W / 2,
+      cardY + 65,
+      cardW - 60,
+      `bold {size}px 'Shippori Mincho', serif`,
+      isLandscape ? 40 : 36,
+      24,
+    );
 
     // Map container dimension
     const mapW = isLandscape ? 560 : cardW - 60;
@@ -731,7 +791,8 @@ export class CanvasRenderer {
     const mapY = cardY + 110;
 
     // Draw Map (uploaded map image, cropped to fill the frame without stretching, or the stylized map)
-    const mapImg = card.mapMode === 'custom_image' && card.customMapDataUrl ? this.getLoadedImage(card.customMapDataUrl) : null;
+    const mapImg =
+      card.mapMode === 'custom_image' && card.customMapDataUrl ? this.getLoadedImage(card.customMapDataUrl) : null;
     if (mapImg) {
       ctx.save();
       ctx.beginPath();
@@ -760,7 +821,10 @@ export class CanvasRenderer {
 
     const items = [
       { label: lang === 'ja' ? '【所在地】' : '【Address】', val: card.address[lang] || card.address.ja },
-      { label: lang === 'ja' ? '【最寄り駅/IC】' : '【Transit】', val: card.nearestStation[lang] || card.nearestStation.ja },
+      {
+        label: lang === 'ja' ? '【最寄り駅/IC】' : '【Transit】',
+        val: card.nearestStation[lang] || card.nearestStation.ja,
+      },
       { label: lang === 'ja' ? '【駐車場】' : '【Parking】', val: card.parking[lang] || card.parking.ja },
       { label: lang === 'ja' ? '【参拝時間】' : '【Hours】', val: card.visitingHours[lang] || card.visitingHours.ja },
     ];
@@ -796,7 +860,7 @@ export class CanvasRenderer {
     y: number,
     w: number,
     h: number,
-    latLng: { lat: number; lng: number }
+    latLng: { lat: number; lng: number },
   ) {
     // Stylized cartographic background
     ctx.fillStyle = '#1c242c';
@@ -870,7 +934,7 @@ export class CanvasRenderer {
     currentTime: number,
     W: number,
     H: number,
-    lang: SupportedLanguage
+    lang: SupportedLanguage,
   ) {
     const dur = project.branding.opDuration;
     const alpha = Math.sin((currentTime / dur) * Math.PI); // Smooth fade in and fade out
@@ -890,12 +954,30 @@ export class CanvasRenderer {
     // Channel Name / Series Title
     const title = project.branding.opTitle[lang] || project.branding.opTitle.ja;
     ctx.fillStyle = '#F7F6F2';
-    this.drawFittedText(ctx, title, W / 2, H / 2 + 30, W - 160, `bold {size}px 'Shippori Mincho', serif`, W > H ? 46 : 42, 26);
+    this.drawFittedText(
+      ctx,
+      title,
+      W / 2,
+      H / 2 + 30,
+      W - 160,
+      `bold {size}px 'Shippori Mincho', serif`,
+      W > H ? 46 : 42,
+      26,
+    );
 
     // Subtitle
     const sub = project.branding.opSubtitle[lang] || project.branding.opSubtitle.ja;
     ctx.fillStyle = '#D4AF37';
-    this.drawFittedText(ctx, sub, W / 2, H / 2 + 84, W - 160, `500 {size}px 'Noto Serif JP', serif`, W > H ? 24 : 22, 16);
+    this.drawFittedText(
+      ctx,
+      sub,
+      W / 2,
+      H / 2 + 84,
+      W - 160,
+      `500 {size}px 'Noto Serif JP', serif`,
+      W > H ? 24 : 22,
+      16,
+    );
 
     ctx.restore();
   }
@@ -909,7 +991,7 @@ export class CanvasRenderer {
     elapsed: number,
     W: number,
     H: number,
-    lang: SupportedLanguage
+    lang: SupportedLanguage,
   ) {
     const dur = project.branding.edDuration;
     const alpha = Math.min(1, Math.sin((elapsed / dur) * Math.PI));
@@ -927,11 +1009,29 @@ export class CanvasRenderer {
 
     const title = project.branding.edTitle[lang] || project.branding.edTitle.ja;
     ctx.fillStyle = '#F7F6F2';
-    this.drawFittedText(ctx, title, W / 2, H / 2 - 10, W - 160, `bold {size}px 'Shippori Mincho', serif`, W > H ? 38 : 34, 22);
+    this.drawFittedText(
+      ctx,
+      title,
+      W / 2,
+      H / 2 - 10,
+      W - 160,
+      `bold {size}px 'Shippori Mincho', serif`,
+      W > H ? 38 : 34,
+      22,
+    );
 
     const sub = project.branding.edSubtitle[lang] || project.branding.edSubtitle.ja;
     ctx.fillStyle = 'rgba(247, 246, 242, 0.7)';
-    this.drawFittedText(ctx, sub, W / 2, H / 2 + 50, W - 160, `500 {size}px 'Noto Serif JP', serif`, W > H ? 22 : 20, 15);
+    this.drawFittedText(
+      ctx,
+      sub,
+      W / 2,
+      H / 2 + 50,
+      W - 160,
+      `500 {size}px 'Noto Serif JP', serif`,
+      W > H ? 22 : 20,
+      15,
+    );
 
     ctx.restore();
   }

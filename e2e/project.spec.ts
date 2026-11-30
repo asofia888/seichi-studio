@@ -40,10 +40,15 @@ test('再読み込みしても、編集内容と写真が残る', async ({ page 
 
   // The photo itself came back (not just its name): the preview shows red over the clip
   await seek(page, 6);
-  await expect.poll(async () => {
-    const [r, g, b] = await previewCenter(page);
-    return r > 120 && g < 80 && b < 80;
-  }, { message: 'プレビューに赤い写真が映る' }).toBe(true);
+  await expect
+    .poll(
+      async () => {
+        const [r, g, b] = await previewCenter(page);
+        return r > 120 && g < 80 && b < 80;
+      },
+      { message: 'プレビューに赤い写真が映る' },
+    )
+    .toBe(true);
 });
 
 test('プロジェクトファイルに保存して読み込むと元に戻り、API キーは含まれない', async ({ page }) => {
@@ -109,7 +114,7 @@ test('項目の欠けたプロジェクトファイルは補って読み込み�
         { id: 'ok', name: '残る写真', type: 'image', startTime: 0, duration: 5 },
         { id: 'broken', name: '壊れた写真', type: 'image', startTime: 'abc', duration: null },
       ],
-    })
+    }),
   );
   await expect(titleInput(page)).toHaveValue('途中まで');
   await expect(timeline(page).getByTitle('残る写真', { exact: true })).toBeVisible();
@@ -118,7 +123,7 @@ test('項目の欠けたプロジェクトファイルは補って読み込み�
   await expectSaved(
     page,
     (p) => p.title === '途中まで' && p.duration === 5 && p.subtitles.length === 0 && p.audioTracks.length === 0,
-    '欠けていた項目が補われ、長さも正しく保存される'
+    '欠けていた項目が補われ、長さも正しく保存される',
   );
 
   // The editor carries on working
@@ -171,7 +176,11 @@ test('プロジェクトを新しく作って切り替えても、それぞれ�
 
   await addPhotos(page, [{ name: '朱の鳥居.png', png: makePng([200, 30, 30]) }]);
   await titleInput(page).fill('二つ目の動画');
-  await expectSaved(page, (p) => p.title === '二つ目の動画' && p.videoClips.length === 1, '新しいプロジェクトが保存される');
+  await expectSaved(
+    page,
+    (p) => p.title === '二つ目の動画' && p.videoClips.length === 1,
+    '新しいプロジェクトが保存される',
+  );
 
   // The project open last is the one that comes back
   await page.reload();
@@ -179,7 +188,11 @@ test('プロジェクトを新しく作って切り替えても、それぞれ�
 
   projects = await openProjects(page);
   await expect(projects.getByRole('listitem')).toHaveCount(2);
-  await projects.getByRole('listitem').filter({ hasText: '一つ目の動画' }).getByRole('button', { name: '開く' }).click();
+  await projects
+    .getByRole('listitem')
+    .filter({ hasText: '一つ目の動画' })
+    .getByRole('button', { name: '開く' })
+    .click();
   await expect(titleInput(page)).toHaveValue('一つ目の動画');
   await expect(timeline(page).getByTitle('大鳥居と参道入口', { exact: true })).toBeVisible();
   await expect(timeline(page).getByTitle('朱の鳥居', { exact: true })).toHaveCount(0);
@@ -187,7 +200,11 @@ test('プロジェクトを新しく作って切り替えても、それぞれ�
   await page.reload();
   await expect(titleInput(page)).toHaveValue('一つ目の動画');
   projects = await openProjects(page);
-  await projects.getByRole('listitem').filter({ hasText: '二つ目の動画' }).getByRole('button', { name: '開く' }).click();
+  await projects
+    .getByRole('listitem')
+    .filter({ hasText: '二つ目の動画' })
+    .getByRole('button', { name: '開く' })
+    .click();
   await expect(timeline(page).getByTitle('朱の鳥居', { exact: true })).toBeVisible();
 });
 
@@ -243,10 +260,15 @@ test('バックアップは写真ごと別のブラウザへ持ち出せる', as
 
     // The photo itself came along (not just its name)
     await seek(other, 6);
-    await expect.poll(async () => {
-      const [r, g, b] = await previewCenter(other);
-      return r > 120 && g < 80 && b < 80;
-    }, { message: 'プレビューに赤い写真が映る' }).toBe(true);
+    await expect
+      .poll(
+        async () => {
+          const [r, g, b] = await previewCenter(other);
+          return r > 120 && g < 80 && b < 80;
+        },
+        { message: 'プレビューに赤い写真が映る' },
+      )
+      .toBe(true);
 
     // The sample project that was open is still there, next to the restored one
     await expect((await openProjects(other)).getByRole('listitem')).toHaveCount(2);
@@ -377,7 +399,7 @@ test('一括翻訳は全テロップを1回の依頼で送り、それぞれの�
   await expectSaved(
     page,
     (p) => p.subtitles.filter((s) => /^Line \d+$/.test(s.text.en)).length === lineCount,
-    'すべての行の英語欄に、その行の訳が入る'
+    'すべての行の英語欄に、その行の訳が入る',
   );
   // The system prompt (with the glossary) is marked for caching
   expect(requests[0].system[0].cache_control).toEqual({ type: 'ephemeral' });
@@ -389,7 +411,7 @@ test('API キーが拒否されたら、分かる言葉でエラーを表示す�
       status: 401,
       headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
       body: JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }),
-    })
+    }),
   );
   await openApp(page);
   await saveApiKey(page);

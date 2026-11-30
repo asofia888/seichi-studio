@@ -10,7 +10,13 @@ test.describe.configure({ timeout: 180_000 });
 
 // File names deliberately not in recording order, so the order must come from the recording times
 const VIDEOS: TestVideo[] = [
-  { name: '2_大鳥居.mp4', seconds: 12, color: '#c62828', recordedAt: '2026-10-01T00:10:00Z', location: '+36.7428+138.0853/' },
+  {
+    name: '2_大鳥居.mp4',
+    seconds: 12,
+    color: '#c62828',
+    recordedAt: '2026-10-01T00:10:00Z',
+    location: '+36.7428+138.0853/',
+  },
   { name: '3_参道.mp4', seconds: 12, color: '#2e7d32', recordedAt: '2026-10-01T00:25:00Z' },
   { name: '1_拝殿.mp4', seconds: 12, color: '#1565c0', recordedAt: '2026-10-01T00:40:00Z', speech: [4, 7] },
 ];
@@ -102,11 +108,37 @@ test('Claude の下書きが、聖地名カード・テロップ・作法・チ�
         deity: { ja: '天手力雄命', en: 'Ame-no-Tajikarao-no-Mikoto' },
         blessing: { ja: '開運', en: 'Good fortune' },
       },
-      access: { address: { ja: '長野県長野市戸隠', en: 'Togakushi, Nagano City' }, nearestStation: blank, parking: blank, visitingHours: blank },
+      access: {
+        address: { ja: '長野県長野市戸隠', en: 'Togakushi, Nagano City' },
+        nearestStation: blank,
+        parking: blank,
+        visitingHours: blank,
+      },
       clips: [
-        { index: 1, scene: '大鳥居', telop: 'commentary', text: { ja: '朱の大鳥居をくぐる', en: 'Beneath the great torii' }, tipTitle: blank, chapter: { ja: '大鳥居', en: 'The Great Torii' } },
-        { index: 2, scene: '参道', telop: 'etiquette', text: { ja: '参道の中央は神様の通り道', en: 'The center belongs to the deity' }, tipTitle: { ja: '参道の歩き方', en: 'Walking the Approach' }, chapter: { ja: '参道', en: 'The Approach' } },
-        { index: 3, scene: '拝殿', telop: 'none', text: blank, tipTitle: blank, chapter: { ja: '拝殿', en: 'The Hall of Worship' } },
+        {
+          index: 1,
+          scene: '大鳥居',
+          telop: 'commentary',
+          text: { ja: '朱の大鳥居をくぐる', en: 'Beneath the great torii' },
+          tipTitle: blank,
+          chapter: { ja: '大鳥居', en: 'The Great Torii' },
+        },
+        {
+          index: 2,
+          scene: '参道',
+          telop: 'etiquette',
+          text: { ja: '参道の中央は神様の通り道', en: 'The center belongs to the deity' },
+          tipTitle: { ja: '参道の歩き方', en: 'Walking the Approach' },
+          chapter: { ja: '参道', en: 'The Approach' },
+        },
+        {
+          index: 3,
+          scene: '拝殿',
+          telop: 'none',
+          text: blank,
+          tipTitle: blank,
+          chapter: { ja: '拝殿', en: 'The Hall of Worship' },
+        },
       ],
       glossary: [{ japanese: '天手力雄命', english: 'Ame-no-Tajikarao-no-Mikoto' }],
     };

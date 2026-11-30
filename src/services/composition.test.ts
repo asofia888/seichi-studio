@@ -29,9 +29,18 @@ describe('pictureAt', () => {
 
   it('dissolves across the cut, half before it and half after', () => {
     expect(ids(7.9)).toEqual([['A', 1]]);
-    expect(ids(8)).toEqual([['A', 1], ['B', 0]]);
-    expect(ids(9)).toEqual([['A', 1], ['B', 0.5]]);
-    expect(ids(9.5)).toEqual([['A', 1], ['B', 0.75]]);
+    expect(ids(8)).toEqual([
+      ['A', 1],
+      ['B', 0],
+    ]);
+    expect(ids(9)).toEqual([
+      ['A', 1],
+      ['B', 0.5],
+    ]);
+    expect(ids(9.5)).toEqual([
+      ['A', 1],
+      ['B', 0.75],
+    ]);
     expect(ids(10)).toEqual([['B', 1]]);
   });
 
@@ -69,7 +78,10 @@ describe('pictureAt', () => {
     const broll = video('R', 10, 4, { track: 'overlay', transition: { type: 'dissolve', duration: 1 } });
     const p = project({}, [broll]);
     expect(pictureAt(p, 9.9).overlay).toBeNull();
-    expect(pictureAt(p, 10.5)).toMatchObject({ main: [{ clip: { id: 'B' } }], overlay: { clip: { id: 'R' }, alpha: 0.5 } });
+    expect(pictureAt(p, 10.5)).toMatchObject({
+      main: [{ clip: { id: 'B' } }],
+      overlay: { clip: { id: 'R' }, alpha: 0.5 },
+    });
     expect(pictureAt(p, 12).overlay!.alpha).toBe(1);
     expect(pictureAt(p, 13.75).overlay!.alpha).toBeCloseTo(0.25);
   });
@@ -121,10 +133,14 @@ describe('colorAdjustment', () => {
   });
 
   it('turns the sliders into canvas filters and a white-balance tint', () => {
-    const warm = colorAdjustment(video('A', 0, 1, { color: { brightness: 20, contrast: -10, saturation: 0, temperature: 50 } }));
+    const warm = colorAdjustment(
+      video('A', 0, 1, { color: { brightness: 20, contrast: -10, saturation: 0, temperature: 50 } }),
+    );
     expect(warm.filter).toBe('brightness(1.2) contrast(0.9)');
     expect(warm.tint).toBe('rgb(255, 240, 199)'); // less blue
-    const cool = colorAdjustment(video('A', 0, 1, { color: { brightness: 0, contrast: 0, saturation: 0, temperature: -50 } }));
+    const cool = colorAdjustment(
+      video('A', 0, 1, { color: { brightness: 0, contrast: 0, saturation: 0, temperature: -50 } }),
+    );
     expect(cool.tint).toBe('rgb(199, 240, 255)'); // less red
   });
 });

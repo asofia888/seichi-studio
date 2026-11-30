@@ -112,7 +112,7 @@ export async function saveMediaFile(file: File): Promise<string> {
 /** The media files a project plays */
 export function mediaKeysInUse(project: ProjectData): Set<string> {
   return new Set(
-    [...project.videoClips, ...project.audioTracks].flatMap((item) => (item.blobKey ? [item.blobKey] : []))
+    [...project.videoClips, ...project.audioTracks].flatMap((item) => (item.blobKey ? [item.blobKey] : [])),
   );
 }
 
@@ -122,7 +122,7 @@ function mediaKeysOfStored(stored: unknown): string[] {
   return [record?.videoClips, record?.audioTracks].flatMap((items) =>
     Array.isArray(items)
       ? items.flatMap((item) => (typeof item?.blobKey === 'string' && item.blobKey ? [item.blobKey as string] : []))
-      : []
+      : [],
   );
 }
 
@@ -134,7 +134,7 @@ export function planMediaCleanup(
   storedKeys: string[],
   usedKeys: Set<string>,
   unusedSince: Record<string, number>,
-  now: number
+  now: number,
 ): { toDelete: string[]; unusedSince: Record<string, number> } {
   const toDelete: string[] = [];
   const stillUnused: Record<string, number> = {};
@@ -218,7 +218,7 @@ function asProject(stored: unknown): ProjectData | null {
 /** The single project an earlier version saved, if it is still there */
 async function readLegacyProject(db: IDBDatabase): Promise<ProjectData | null> {
   const stored = await requestResult(
-    db.transaction(STORE_PROJECTS, 'readonly').objectStore(STORE_PROJECTS).get(LEGACY_PROJECT_KEY)
+    db.transaction(STORE_PROJECTS, 'readonly').objectStore(STORE_PROJECTS).get(LEGACY_PROJECT_KEY),
   );
   const project = asProject(stored);
   if (project) return project;
@@ -262,7 +262,7 @@ export async function loadCurrentProject(): Promise<{ slotId: string; project: P
 export async function readStoredProject(slotId: string): Promise<ProjectData | null> {
   const db = await openDatabase();
   return asProject(
-    await requestResult(db.transaction(STORE_PROJECTS, 'readonly').objectStore(STORE_PROJECTS).get(projectKey(slotId)))
+    await requestResult(db.transaction(STORE_PROJECTS, 'readonly').objectStore(STORE_PROJECTS).get(projectKey(slotId))),
   );
 }
 
@@ -323,7 +323,7 @@ export async function duplicateStoredProject(slotId: string): Promise<string | n
   const now = new Date().toISOString();
   await saveProjectToStorage(
     { ...project, id: `project_${Date.now()}`, title: `${project.title} のコピー`, createdAt: now, updatedAt: now },
-    copySlot
+    copySlot,
   );
   return copySlot;
 }

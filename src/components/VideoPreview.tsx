@@ -84,8 +84,8 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
     db > -6
       ? 'linear-gradient(to right, #10B981, #F59E0B, #EF4444)'
       : db > -18
-      ? 'linear-gradient(to right, #10B981, #F59E0B)'
-      : '#10B981';
+        ? 'linear-gradient(to right, #10B981, #F59E0B)'
+        : '#10B981';
   const isClipping = levels.peak > -1;
   const loudestDb = Math.max(levels.left, levels.right);
 

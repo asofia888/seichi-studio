@@ -20,7 +20,19 @@ describe('duckGainAt', () => {
 
 describe('mergeSpans', () => {
   it('joins speech with gaps too short for the BGM to come back up', () => {
-    expect(mergeSpans([[6, 7], [1, 2], [2.5, 3]], 1)).toEqual([[1, 3], [6, 7]]);
+    expect(
+      mergeSpans(
+        [
+          [6, 7],
+          [1, 2],
+          [2.5, 3],
+        ],
+        1,
+      ),
+    ).toEqual([
+      [1, 3],
+      [6, 7],
+    ]);
   });
 });
 

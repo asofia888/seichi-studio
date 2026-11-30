@@ -75,7 +75,6 @@ export const initialProjectData: ProjectData = {
     },
   ],
 
-
   videoClips: [
     {
       id: 'clip-1',
@@ -372,7 +371,7 @@ export const izumoProjectData: ProjectData = {
       category: 'commentary',
       text: {
         ja: '神楽殿に掲げられた日本最大級の大注連縄。重さ5.2トン、圧倒的な神威が漂います。',
-        en: 'The Kaguraden features Japan\'s largest sacred shimenawa rope, weighing 5.2 tons.',
+        en: "The Kaguraden features Japan's largest sacred shimenawa rope, weighing 5.2 tons.",
       },
     },
     {
@@ -382,7 +381,7 @@ export const izumoProjectData: ProjectData = {
       category: 'etiquette_tip',
       text: {
         ja: '出雲大社独自の作法は「二礼・四拍手・一礼」。心を込めて4回拍手を打ちます。',
-        en: 'Izumo\'s unique worship custom: Two bows, FOUR claps, and one final bow.',
+        en: "Izumo's unique worship custom: Two bows, FOUR claps, and one final bow.",
       },
       etiquetteTip: {
         title: {
@@ -516,7 +515,7 @@ export const iseProjectData: ProjectData = {
         en: '1 Ujitachi-cho, Ise City, Mie',
       },
       latLng: {
-        lat: 34.4550,
+        lat: 34.455,
         lng: 136.7258,
       },
       nearestStation: {
@@ -542,7 +541,6 @@ export const shrinePresets = [
   { id: 'izumo', name: '⛩️ 島根・出雲大社（縁結びと大注連縄）', data: izumoProjectData },
   { id: 'ise', name: '🌊 三重・伊勢神宮 内宮（五十鈴川の清流）', data: iseProjectData },
 ];
-
 
 /** An empty project to start a new video from: the channel's look, and nothing on the timeline yet */
 export function createBlankProject(): ProjectData {

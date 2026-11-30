@@ -3,13 +3,7 @@ import { ProjectData, MultilingualSubtitleItem, SubtitleCategory } from '../../t
 import { getPlayhead } from '../../services/playhead';
 import { PlayheadSeconds } from '../usePlayhead';
 import type { ProjectUpdate } from '../../services/projectHistory';
-import {
-  Type,
-  Trash2,
-  Bookmark,
-  MessageSquare,
-  Sparkles,
-} from 'lucide-react';
+import { Type, Trash2, Bookmark, MessageSquare, Sparkles } from 'lucide-react';
 
 interface TelopPanelProps {
   project: ProjectData;
@@ -77,9 +71,7 @@ export const TelopPanel: React.FC<TelopPanelProps> = ({
 
   const handleUpdateSelected = (patch: Partial<MultilingualSubtitleItem>) => {
     if (!selectedSub) return;
-    const updated = project.subtitles.map((s) =>
-      s.id === selectedSub.id ? { ...s, ...patch } : s
-    );
+    const updated = project.subtitles.map((s) => (s.id === selectedSub.id ? { ...s, ...patch } : s));
     onUpdateProject({
       ...project,
       subtitles: updated,
@@ -102,7 +94,10 @@ export const TelopPanel: React.FC<TelopPanelProps> = ({
       <div>
         <span className="text-xs font-semibold text-[#D4AF37] uppercase tracking-wider block mb-2 flex items-center space-x-1.5">
           <Type className="w-4 h-4" />
-          <span>定型テロップの追加（現在位置 <PlayheadSeconds digits={1} />s）</span>
+          <span>
+            定型テロップの追加（現在位置 <PlayheadSeconds digits={1} />
+            s）
+          </span>
         </span>
 
         <div className="grid grid-cols-1 gap-2">
@@ -116,9 +111,7 @@ export const TelopPanel: React.FC<TelopPanelProps> = ({
               <div className="text-xs font-semibold text-[#F7E7B4] group-hover:text-white">
                 ① 聖地名カード（名称・所在地・御祭神・ご利益）
               </div>
-              <div className="text-xs text-[#A39276] mt-0.5">
-                神社名や御祭神を格調高く金枠の銘板風に表示
-              </div>
+              <div className="text-xs text-[#A39276] mt-0.5">神社名や御祭神を格調高く金枠の銘板風に表示</div>
             </div>
           </button>
 
@@ -132,9 +125,7 @@ export const TelopPanel: React.FC<TelopPanelProps> = ({
               <div className="text-xs font-semibold text-[#BFDBFE] group-hover:text-white">
                 ② 解説テロップ（下部字幕）
               </div>
-              <div className="text-xs text-[#7E96B5] mt-0.5">
-                漆黒半透明の帯と上品な明朝体による解説テロップ
-              </div>
+              <div className="text-xs text-[#7E96B5] mt-0.5">漆黒半透明の帯と上品な明朝体による解説テロップ</div>
             </div>
           </button>
 
@@ -213,9 +204,7 @@ export const TelopPanel: React.FC<TelopPanelProps> = ({
       {selectedSub && (
         <div className="border border-[#293548] rounded-lg p-3 bg-[#131924] space-y-3">
           <div className="flex items-center justify-between border-b border-[#212b3c] pb-2">
-            <span className="text-xs font-semibold text-[#D4AF37]">
-              選択中のテロップ編集 ({selectedSub.category})
-            </span>
+            <span className="text-xs font-semibold text-[#D4AF37]">選択中のテロップ編集 ({selectedSub.category})</span>
             <span className="text-[11px] text-gray-400 font-mono">
               {selectedSub.startTime}s 〜 {(selectedSub.startTime + selectedSub.duration).toFixed(1)}s
             </span>
@@ -223,28 +212,28 @@ export const TelopPanel: React.FC<TelopPanelProps> = ({
 
           <div className="grid grid-cols-2 gap-2 text-xs">
             <div>
-              <label htmlFor="telop-field-1" className="text-[#8A99AD] block mb-1">開始時間 (秒)</label>
+              <label htmlFor="telop-field-1" className="text-[#8A99AD] block mb-1">
+                開始時間 (秒)
+              </label>
               <input
                 id="telop-field-1"
                 type="number"
                 step="0.5"
                 value={selectedSub.startTime}
-                onChange={(e) =>
-                  handleUpdateSelected({ startTime: Math.max(0, parseFloat(e.target.value) || 0) })
-                }
+                onChange={(e) => handleUpdateSelected({ startTime: Math.max(0, parseFloat(e.target.value) || 0) })}
                 className="w-full bg-[#1b2330] border border-[#2b3749] rounded px-2 py-1 text-white font-mono"
               />
             </div>
             <div>
-              <label htmlFor="telop-field-2" className="text-[#8A99AD] block mb-1">表示秒数 (秒)</label>
+              <label htmlFor="telop-field-2" className="text-[#8A99AD] block mb-1">
+                表示秒数 (秒)
+              </label>
               <input
                 id="telop-field-2"
                 type="number"
                 step="0.5"
                 value={selectedSub.duration}
-                onChange={(e) =>
-                  handleUpdateSelected({ duration: Math.max(1, parseFloat(e.target.value) || 1) })
-                }
+                onChange={(e) => handleUpdateSelected({ duration: Math.max(1, parseFloat(e.target.value) || 1) })}
                 className="w-full bg-[#1b2330] border border-[#2b3749] rounded px-2 py-1 text-white font-mono"
               />
             </div>
@@ -254,7 +243,9 @@ export const TelopPanel: React.FC<TelopPanelProps> = ({
           {selectedSub.category === 'sanctuary_header' && selectedSub.sanctuaryMeta && (
             <div className="space-y-2 text-xs pt-1">
               <div>
-                <label htmlFor="telop-field-3" className="text-[#D4AF37] block font-medium mb-1">聖地名 (日本語)</label>
+                <label htmlFor="telop-field-3" className="text-[#D4AF37] block font-medium mb-1">
+                  聖地名 (日本語)
+                </label>
                 <input
                   id="telop-field-3"
                   type="text"
@@ -274,7 +265,9 @@ export const TelopPanel: React.FC<TelopPanelProps> = ({
               </div>
 
               <div>
-                <label htmlFor="telop-field-4" className="text-[#CBD5E1] block mb-1">所在地 (住所・地域)</label>
+                <label htmlFor="telop-field-4" className="text-[#CBD5E1] block mb-1">
+                  所在地 (住所・地域)
+                </label>
                 <input
                   id="telop-field-4"
                   type="text"
@@ -292,7 +285,9 @@ export const TelopPanel: React.FC<TelopPanelProps> = ({
               </div>
 
               <div>
-                <label htmlFor="telop-field-5" className="text-[#CBD5E1] block mb-1">御祭神 (主祭神・配神)</label>
+                <label htmlFor="telop-field-5" className="text-[#CBD5E1] block mb-1">
+                  御祭神 (主祭神・配神)
+                </label>
                 <input
                   id="telop-field-5"
                   type="text"
@@ -310,7 +305,9 @@ export const TelopPanel: React.FC<TelopPanelProps> = ({
               </div>
 
               <div>
-                <label htmlFor="telop-field-6" className="text-[#CBD5E1] block mb-1">ご利益 (神徳)</label>
+                <label htmlFor="telop-field-6" className="text-[#CBD5E1] block mb-1">
+                  ご利益 (神徳)
+                </label>
                 <input
                   id="telop-field-6"
                   type="text"
@@ -331,7 +328,9 @@ export const TelopPanel: React.FC<TelopPanelProps> = ({
 
           {selectedSub.category === 'commentary' && (
             <div className="text-xs pt-1">
-              <label htmlFor="telop-field-7" className="text-[#CBD5E1] block mb-1">解説テキスト (日本語)</label>
+              <label htmlFor="telop-field-7" className="text-[#CBD5E1] block mb-1">
+                解説テキスト (日本語)
+              </label>
               <textarea
                 id="telop-field-7"
                 rows={3}
@@ -350,7 +349,9 @@ export const TelopPanel: React.FC<TelopPanelProps> = ({
           {selectedSub.category === 'etiquette_tip' && selectedSub.etiquetteTip && (
             <div className="space-y-2 text-xs pt-1">
               <div>
-                <label htmlFor="telop-field-8" className="text-[#F87171] block font-medium mb-1">作法見出し</label>
+                <label htmlFor="telop-field-8" className="text-[#F87171] block font-medium mb-1">
+                  作法見出し
+                </label>
                 <input
                   id="telop-field-8"
                   type="text"
@@ -368,7 +369,9 @@ export const TelopPanel: React.FC<TelopPanelProps> = ({
               </div>
 
               <div>
-                <label htmlFor="telop-field-9" className="text-[#CBD5E1] block mb-1">作法詳細・注釈</label>
+                <label htmlFor="telop-field-9" className="text-[#CBD5E1] block mb-1">
+                  作法詳細・注釈
+                </label>
                 <textarea
                   id="telop-field-9"
                   rows={2}

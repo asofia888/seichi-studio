@@ -98,7 +98,15 @@ function items<T>(v: unknown, report: NormalizeReport, convert: (raw: Raw) => T 
 
 const FONT_FAMILIES = ['Shippori Mincho', 'Noto Serif JP', 'Zen Old Mincho'] as const;
 const TRANSITIONS = ['dissolve', 'fade_black', 'fade_white'] as const;
-const KEN_BURNS_PRESETS = ['zoom_in', 'zoom_out', 'pan_left', 'pan_right', 'tilt_up', 'subtle_drift', 'custom'] as const;
+const KEN_BURNS_PRESETS = [
+  'zoom_in',
+  'zoom_out',
+  'pan_left',
+  'pan_right',
+  'tilt_up',
+  'subtle_drift',
+  'custom',
+] as const;
 const SUBTITLE_CATEGORIES = ['sanctuary_header', 'commentary', 'etiquette_tip'] as const;
 const AUDIO_TYPES = ['narration', 'ambience', 'bgm'] as const;
 const MUTABLE_TRACKS = ['video', 'subtitles', 'narration', 'ambience', 'bgm'] as const;

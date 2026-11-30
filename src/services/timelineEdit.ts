@@ -37,8 +37,8 @@ export function fitDurationToContent(project: ProjectData, previousDuration = pr
       endOf(project.subtitles),
       endOf(project.accessCards),
       endOf(project.audioTracks.filter((t) => !isBedTrack(t))),
-      ...project.audioTracks.filter(isBedTrack).map((t) => t.startTime + MIN_BED_SEC)
-    )
+      ...project.audioTracks.filter(isBedTrack).map((t) => t.startTime + MIN_BED_SEC),
+    ),
   );
 
   let changedTracks = false;
@@ -150,11 +150,11 @@ export function clipEditLimits(project: ProjectData, clip: VideoClipItem): ClipE
   const others = sameTrackClips(project, clip).filter((c) => c.id !== clip.id);
   const earliestStart = Math.min(
     clip.startTime,
-    others.filter((c) => c.startTime < clip.startTime).reduce((m, c) => Math.max(m, c.startTime + c.duration), 0)
+    others.filter((c) => c.startTime < clip.startTime).reduce((m, c) => Math.max(m, c.startTime + c.duration), 0),
   );
   const latestEnd = Math.max(
     end,
-    others.filter((c) => c.startTime >= clip.startTime).reduce((m, c) => Math.min(m, c.startTime), Infinity)
+    others.filter((c) => c.startTime >= clip.startTime).reduce((m, c) => Math.min(m, c.startTime), Infinity),
   );
 
   if (clip.type !== 'video') return { earliestStart, latestEnd, earliestHead: earliestStart, latestTail: latestEnd };
@@ -205,8 +205,14 @@ function placedItem(project: ProjectData, kind: TimelineItemKind, id: string) {
   return subtitle ? { item: subtitle as Placed, limits: unlimited } : null;
 }
 
-function withPlacement(project: ProjectData, kind: TimelineItemKind, id: string, placement: { startTime: number; duration: number }): ProjectData {
-  const place = <T extends Placed>(items: T[]) => items.map((item) => (item.id === id ? { ...item, ...placement } : item));
+function withPlacement(
+  project: ProjectData,
+  kind: TimelineItemKind,
+  id: string,
+  placement: { startTime: number; duration: number },
+): ProjectData {
+  const place = <T extends Placed>(items: T[]) =>
+    items.map((item) => (item.id === id ? { ...item, ...placement } : item));
   if (kind === 'clip') return { ...project, videoClips: place(project.videoClips) };
   if (kind === 'audio') return { ...project, audioTracks: place(project.audioTracks) };
   return { ...project, subtitles: place(project.subtitles) };
@@ -234,11 +240,19 @@ export function nudgeItem(project: ProjectData, kind: TimelineItemKind, id: stri
  * limits as dragging its right edge: never shorter than half a second, not into the next clip
  * on its track, and not past the end of its file. Null when its length cannot change that way.
  */
-export function resizeItem(project: ProjectData, kind: TimelineItemKind, id: string, delta: number): ProjectData | null {
+export function resizeItem(
+  project: ProjectData,
+  kind: TimelineItemKind,
+  id: string,
+  delta: number,
+): ProjectData | null {
   const found = placedItem(project, kind, id);
   if (!found) return null;
   const { item, limits } = found;
-  const end = Math.max(item.startTime + MIN_CLIP_SEC, Math.min(limits.latestTail, item.startTime + item.duration + delta));
+  const end = Math.max(
+    item.startTime + MIN_CLIP_SEC,
+    Math.min(limits.latestTail, item.startTime + item.duration + delta),
+  );
   const duration = round(end - item.startTime);
   if (duration === item.duration) return null;
   return withPlacement(project, kind, id, { startTime: item.startTime, duration });
@@ -252,7 +266,11 @@ export function resizeItem(project: ProjectData, kind: TimelineItemKind, id: str
 export function shiftTimelineFrom(project: ProjectData, time: number, delta: number): ProjectData {
   if (delta === 0) return project;
   const shift = <T extends { startTime: number }>(items: T[]): T[] =>
-    items.map((item) => (item.startTime >= time - SAME_TIME_SEC ? { ...item, startTime: round(Math.max(0, item.startTime + delta)) } : item));
+    items.map((item) =>
+      item.startTime >= time - SAME_TIME_SEC
+        ? { ...item, startTime: round(Math.max(0, item.startTime + delta)) }
+        : item,
+    );
   return {
     ...project,
     videoClips: shift(project.videoClips),
@@ -260,7 +278,7 @@ export function shiftTimelineFrom(project: ProjectData, time: number, delta: num
     accessCards: shift(project.accessCards),
     audioTracks: shift(project.audioTracks),
     chapters: project.chapters.map((ch) =>
-      ch.timeSec >= time - SAME_TIME_SEC ? { ...ch, timeSec: Math.max(0, Math.round(ch.timeSec + delta)) } : ch
+      ch.timeSec >= time - SAME_TIME_SEC ? { ...ch, timeSec: Math.max(0, Math.round(ch.timeSec + delta)) } : ch,
     ),
     updatedAt: new Date().toISOString(),
   };
@@ -274,7 +292,11 @@ export function shiftTimelineFrom(project: ProjectData, time: number, delta: num
 export function rippleDeleteClip(project: ProjectData, clipId: string): ProjectData {
   const clip = project.videoClips.find((c) => c.id === clipId);
   if (!clip) return project;
-  const without = { ...project, videoClips: project.videoClips.filter((c) => c.id !== clipId), updatedAt: new Date().toISOString() };
+  const without = {
+    ...project,
+    videoClips: project.videoClips.filter((c) => c.id !== clipId),
+    updatedAt: new Date().toISOString(),
+  };
   if (isOverlayClip(clip)) return without;
   return shiftTimelineFrom(without, clip.startTime + clip.duration, -clip.duration);
 }
@@ -334,7 +356,7 @@ function isFreeOn(project: ProjectData, overlay: boolean, start: number, duratio
       c.id === exceptId ||
       isOverlayClip(c) !== overlay ||
       c.startTime >= start + duration - SAME_TIME_SEC ||
-      c.startTime + c.duration <= start + SAME_TIME_SEC
+      c.startTime + c.duration <= start + SAME_TIME_SEC,
   );
 }
 
@@ -350,7 +372,7 @@ export function moveClipToTrack(project: ProjectData, clipId: string, track: 'ma
   return {
     ...project,
     videoClips: project.videoClips.map((c) =>
-      c.id === clipId ? { ...c, track: track === 'overlay' ? ('overlay' as const) : undefined } : c
+      c.id === clipId ? { ...c, track: track === 'overlay' ? ('overlay' as const) : undefined } : c,
     ),
     updatedAt: new Date().toISOString(),
   };
@@ -360,7 +382,11 @@ export function moveClipToTrack(project: ProjectData, clipId: string, track: 'ma
  * Where a new B-roll clip can go at `time`: from there (or from the end of a B-roll clip already
  * under `time`) until the next B-roll clip, at most `duration` long. Null when there is no room.
  */
-export function openOverlaySpan(project: ProjectData, time: number, duration: number): { start: number; duration: number } | null {
+export function openOverlaySpan(
+  project: ProjectData,
+  time: number,
+  duration: number,
+): { start: number; duration: number } | null {
   const overlays = project.videoClips.filter(isOverlayClip).sort((a, b) => a.startTime - b.startTime);
   let start = time;
   for (const c of overlays) {

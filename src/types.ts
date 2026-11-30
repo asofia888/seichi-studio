@@ -52,8 +52,8 @@ export interface BrandingSettings {
   edSubtitle: LocalizedText;
   fontFamily: 'Shippori Mincho' | 'Noto Serif JP' | 'Zen Old Mincho';
   primaryColor: string; // 黄金色 #D4AF37
-  accentColor: string;  // 丹色/朱色 #C84B31
-  darkColor: string;    // 漆黒 #0D0F12
+  accentColor: string; // 丹色/朱色 #C84B31
+  darkColor: string; // 漆黒 #0D0F12
 }
 
 // 3. メディアクリップ（動画・写真）
@@ -61,17 +61,17 @@ export interface VideoClipItem {
   id: string;
   name: string;
   type: 'video' | 'image';
-  dataUrl?: string;     // 画像や動画のURL (blob: または data:)
-  blobKey?: string;     // IndexedDB参照キー
-  startTime: number;    // タイムライン開始秒
-  duration: number;     // 表示尺
+  dataUrl?: string; // 画像や動画のURL (blob: または data:)
+  blobKey?: string; // IndexedDB参照キー
+  startTime: number; // タイムライン開始秒
+  duration: number; // 表示尺
   trimStart: number;
   trimEnd: number;
   sourceDuration?: number; // 動画ファイル自体の長さ（秒）。トリムはこの範囲まで
-  volume?: number;      // 動画の元音声の音量 0.0 - 1.0（未設定は1.0）
+  volume?: number; // 動画の元音声の音量 0.0 - 1.0（未設定は1.0）
   speechRanges?: [number, number][]; // 元動画内で人が話している区間（素材ファイル内の秒）。BGMはこの間も下がる
   track?: 'main' | 'overlay'; // 'overlay' = Bロール（本編の上に重ねる映像）。未設定は本編
-  speed?: number;       // 再生速度 0.25〜4（未設定は1）。動画のみ
+  speed?: number; // 再生速度 0.25〜4（未設定は1）。動画のみ
   // 前のクリップからのつなぎ（未設定はカット）。Bロールでは入りと出の両方
   transition?: { type: TransitionType; duration: number };
   // 色補正。各 -50〜+50（0で補正なし）
@@ -81,9 +81,9 @@ export interface VideoClipItem {
   kenBurns?: {
     enabled: boolean;
     preset?: 'zoom_in' | 'zoom_out' | 'pan_left' | 'pan_right' | 'tilt_up' | 'subtle_drift' | 'custom';
-    scaleStart: number;  // 1.0
-    scaleEnd: number;    // 1.15
-    panX: number;        // -5% 〜 +5%
+    scaleStart: number; // 1.0
+    scaleEnd: number; // 1.15
+    panX: number; // -5% 〜 +5%
     panY: number;
     focusPoint?: { x: number; y: number }; // 0.0 to 1.0 相対座標
   };
@@ -101,8 +101,8 @@ export interface MultilingualSubtitleItem {
   sanctuaryMeta?: {
     name: LocalizedText;
     location: LocalizedText;
-    deity: LocalizedText;       // 御祭神
-    blessing: LocalizedText;    // ご利益
+    deity: LocalizedText; // 御祭神
+    blessing: LocalizedText; // ご利益
   };
 
   // 参拝作法注釈用
@@ -131,7 +131,7 @@ export interface AccessCardItem {
   nearestStation: LocalizedText;
   parking: LocalizedText;
   visitingHours: LocalizedText;
-  
+
   mapMode: 'leaflet' | 'custom_image'; // 'leaflet' = 簡易地図（保存データ互換のため名前はそのまま）
   customMapDataUrl?: string;
   attribution: string;
@@ -157,7 +157,7 @@ export interface AudioTrackItem {
   autoDucking?: {
     enabled: boolean;
     duckVolume: number; // 0.2
-    fadeSec: number;    // 0.4
+    fadeSec: number; // 0.4
   };
 }
 

@@ -132,7 +132,7 @@ export async function buildZip(files: ZipInput[], options: BuildZipOptions = {})
         doneBytes += count;
         options.onProgress?.(doneBytes, totalBytes);
       },
-      options.signal
+      options.signal,
     );
 
     // Local header: a ZIP64 extra field carries the sizes when they do not fit in 32 bits

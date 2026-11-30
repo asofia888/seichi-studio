@@ -180,7 +180,11 @@ describe('editing clips on a track', () => {
 
   it('closes the gap when a main-track clip is deleted, moving what follows along with it', () => {
     const p = rippleDeleteClip(timeline, 'B');
-    expect(p.videoClips.map((c) => [c.id, c.startTime])).toEqual([['A', 3], ['C', 9], ['R', 10]]);
+    expect(p.videoClips.map((c) => [c.id, c.startTime])).toEqual([
+      ['A', 3],
+      ['C', 9],
+      ['R', 10],
+    ]);
     expect(p.subtitles[0].startTime).toBe(10);
     expect(p.chapters[0].timeSec).toBe(9);
     expect(p.audioTracks[0].startTime).toBe(0); // the BGM under the whole video stays
@@ -188,7 +192,11 @@ describe('editing clips on a track', () => {
 
   it('leaves the main track alone when B-roll is deleted', () => {
     const p = rippleDeleteClip(timeline, 'R');
-    expect(p.videoClips.map((c) => [c.id, c.startTime])).toEqual([['A', 3], ['B', 9], ['C', 15]]);
+    expect(p.videoClips.map((c) => [c.id, c.startTime])).toEqual([
+      ['A', 3],
+      ['B', 9],
+      ['C', 15],
+    ]);
   });
 
   it('changes the length with the speed and moves what follows', () => {
@@ -220,7 +228,11 @@ describe('editing clips on a track', () => {
   });
 
   it('continues the source at the speed of the clip when splitting it', () => {
-    const p = splitItemAtTime({ ...timeline, videoClips: [vid('S', 3, 6, { speed: 2, transition: { type: 'dissolve', duration: 1 } })] }, 'S', 5)!;
+    const p = splitItemAtTime(
+      { ...timeline, videoClips: [vid('S', 3, 6, { speed: 2, transition: { type: 'dissolve', duration: 1 } })] },
+      'S',
+      5,
+    )!;
     expect(p.videoClips[1]).toMatchObject({ startTime: 5, trimStart: 6, transition: undefined });
     expect(p.videoClips[0].transition).toEqual({ type: 'dissolve', duration: 1 });
   });

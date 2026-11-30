@@ -39,7 +39,7 @@ function stubApi(answer: unknown, stopReason = 'end_turn'): SentRequest[] {
         stop_sequence: null,
         usage: { input_tokens: 10, output_tokens: 10 },
       }),
-      { status: 200, headers: { 'content-type': 'application/json', 'request-id': 'req_test' } }
+      { status: 200, headers: { 'content-type': 'application/json', 'request-id': 'req_test' } },
     );
   });
   return sent;
@@ -96,7 +96,7 @@ describe('requests per model', () => {
       expect(body.output_config).toMatchObject({ effort: 'low' });
       expect(body.fallbacks).toBe('default');
       expect(beta).toContain('server-side-fallback-2026-07-01');
-    }
+    },
   );
 
   it('batch translation on Haiku 5.5 is sent the same way', async () => {
@@ -111,13 +111,15 @@ describe('requests per model', () => {
 
   it('a request Haiku 5.5 declines suggests trying another model', async () => {
     stubApi({}, 'refusal');
-    await expect(translateWithClaude('鳥居', 'sk-test', 'claude-haiku-5-5')).rejects.toThrow(/Opus 5\.5 か Sonnet 5\.5/);
+    await expect(translateWithClaude('鳥居', 'sk-test', 'claude-haiku-5-5')).rejects.toThrow(
+      /Opus 5\.5 か Sonnet 5\.5/,
+    );
   });
 
   it('a request declined on Opus 5.5 (fallback included) does not suggest another model', async () => {
     stubApi({}, 'refusal');
     await expect(translateWithClaude('鳥居', 'sk-test', 'claude-opus-5-5')).rejects.toThrow(
-      /^Claudeがこの文章の翻訳を辞退しました。表現を変えて再度お試しください。$/
+      /^Claudeがこの文章の翻訳を辞退しました。表現を変えて再度お試しください。$/,
     );
   });
 });

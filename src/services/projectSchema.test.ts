@@ -42,7 +42,15 @@ describe('normalizeProject', () => {
           duration: 8,
           trimStart: 0,
           trimEnd: 8,
-          kenBurns: { enabled: false, preset: 'pan_left', scaleStart: 1, scaleEnd: 1.2, panX: 3, panY: -1, focusPoint: { x: 0.2, y: 0.8 } },
+          kenBurns: {
+            enabled: false,
+            preset: 'pan_left',
+            scaleStart: 1,
+            scaleEnd: 1.2,
+            panX: 3,
+            panY: -1,
+            focusPoint: { x: 0.2, y: 0.8 },
+          },
         },
       ],
       audioTracks: [
@@ -67,7 +75,15 @@ describe('normalizeProject', () => {
   });
 
   it('refuses data that is not a project', () => {
-    for (const notAProject of [null, 'text', 42, [], {}, { title: 'タイトルだけ' }, { name: 'package', version: '1.0.0' }]) {
+    for (const notAProject of [
+      null,
+      'text',
+      42,
+      [],
+      {},
+      { title: 'タイトルだけ' },
+      { name: 'package', version: '1.0.0' },
+    ]) {
       expect(() => normalizeProject(notAProject)).toThrow(InvalidProjectError);
     }
   });
@@ -109,7 +125,7 @@ describe('normalizeProject', () => {
         subtitles: [{ id: 's', startTime: 1, duration: -2, category: 'commentary', text: { ja: 'あ', en: 'a' } }],
         audioTracks: [{ id: 'n', name: '声', type: 'narration', startTime: 0, duration: 0, volume: 1 }],
       },
-      report
+      report,
     );
     expect(project.videoClips.map((c) => c.id)).toEqual(['ok']);
     expect(project.subtitles).toEqual([]);
@@ -123,8 +139,21 @@ describe('normalizeProject', () => {
       fps: 'fast',
       duration: NaN,
       vignette: 7,
-      videoClips: [{ id: 'c', name: 'a', type: 'video', startTime: 'abc', duration: '5', trimStart: Infinity, volume: 3, speed: -1 }],
-      audioTracks: [{ id: 'a', name: 'b', type: 'bgm', startTime: -4, duration: 10, volume: 'loud', waveform: [0.5, 'x', 2] }],
+      videoClips: [
+        {
+          id: 'c',
+          name: 'a',
+          type: 'video',
+          startTime: 'abc',
+          duration: '5',
+          trimStart: Infinity,
+          volume: 3,
+          speed: -1,
+        },
+      ],
+      audioTracks: [
+        { id: 'a', name: 'b', type: 'bgm', startTime: -4, duration: 10, volume: 'loud', waveform: [0.5, 'x', 2] },
+      ],
       chapters: [{ id: 'ch', timeSec: null, title: '見出し' }],
     });
     expect(project.fps).toBe(30);
@@ -146,7 +175,10 @@ describe('normalizeProject', () => {
 
   it('gives items without an id, or with one already taken, an id of their own', () => {
     const clip = { name: '写真', type: 'image', startTime: 0, duration: 5 };
-    const project = normalizeProject({ ...makeProject(), videoClips: [{ ...clip, id: 'same' }, { ...clip, id: 'same' }, clip] });
+    const project = normalizeProject({
+      ...makeProject(),
+      videoClips: [{ ...clip, id: 'same' }, { ...clip, id: 'same' }, clip],
+    });
     const ids = project.videoClips.map((c) => c.id);
     expect(ids[0]).toBe('same');
     expect(new Set(ids).size).toBe(3);

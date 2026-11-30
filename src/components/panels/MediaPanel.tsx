@@ -14,17 +14,7 @@ import {
   rippleDeleteClip,
   setClipSpeed,
 } from '../../services/timelineEdit';
-import {
-  Upload,
-  Trash2,
-  Sliders,
-  Sparkles,
-  Image as ImageIcon,
-  Film,
-  Layers,
-  ArrowUp,
-  ArrowDown,
-} from 'lucide-react';
+import { Upload, Trash2, Sliders, Sparkles, Image as ImageIcon, Film, Layers, ArrowUp, ArrowDown } from 'lucide-react';
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 const DEFAULT_TRANSITION_SEC = 0.8;
@@ -76,12 +66,7 @@ interface MediaPanelProps {
   onSelectClip: (id: string) => void;
 }
 
-export const MediaPanel: React.FC<MediaPanelProps> = ({
-  project,
-  onUpdateProject,
-  selectedClipId,
-  onSelectClip,
-}) => {
+export const MediaPanel: React.FC<MediaPanelProps> = ({ project, onUpdateProject, selectedClipId, onSelectClip }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   // Set by the B-roll button: the files picked next are laid over the main track at the playhead
   const addAsOverlayRef = useRef(false);
@@ -106,13 +91,16 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({
       const isVideo = file.type.startsWith('video');
       // If the file cannot be kept in this browser, it is still usable until the page is reloaded
       const blobKey = await saveMediaFile(file).catch(() => {
-        notify(`「${file.name}」をブラウザに保存できませんでした。ページを再読み込みすると、この素材は表示されなくなります。`, 'error');
+        notify(
+          `「${file.name}」をブラウザに保存できませんでした。ページを再読み込みすると、この素材は表示されなくなります。`,
+          'error',
+        );
         return undefined;
       });
       const url = URL.createObjectURL(file);
       // Videos use their real length (10s if it cannot be read); photos show for 8s (4s as B-roll)
       const sourceDuration = isVideo ? await readVideoDuration(url) : null;
-      const clipDuration = isVideo ? sourceDuration ?? 10 : asOverlay ? OVERLAY_PHOTO_SEC : 8;
+      const clipDuration = isVideo ? (sourceDuration ?? 10) : asOverlay ? OVERLAY_PHOTO_SEC : 8;
 
       newClips.push({
         id: `clip_${Date.now()}_${i}`,
@@ -152,7 +140,10 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({
         for (const clip of newClips) {
           const span = openOverlaySpan(next, at, clip.duration);
           if (!span) break;
-          next = { ...next, videoClips: [...next.videoClips, { ...clip, startTime: span.start, duration: span.duration }] };
+          next = {
+            ...next,
+            videoClips: [...next.videoClips, { ...clip, startTime: span.start, duration: span.duration }],
+          };
           at = span.start + span.duration;
         }
         if (next === prev) notify('再生位置の後ろに、Bロールを置ける空きがありません。', 'error');
@@ -165,9 +156,7 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({
     // Storing the files takes a moment, so place the clips after the end of the latest project
     onUpdateProject((prev) => {
       const mainClips = prev.videoClips.filter((c) => !isOverlayClip(c));
-      const start = mainClips.length > 0
-        ? Math.max(...mainClips.map((c) => c.startTime + c.duration))
-        : 3; // after OP
+      const start = mainClips.length > 0 ? Math.max(...mainClips.map((c) => c.startTime + c.duration)) : 3; // after OP
       return {
         ...prev,
         videoClips: [...prev.videoClips, ...newClips.map((c) => ({ ...c, startTime: start + c.startTime }))],
@@ -209,9 +198,7 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({
     const dataUrl = offCanvas.toDataURL('image/jpeg', 0.9);
 
     const mainClips = project.videoClips.filter((c) => !isOverlayClip(c));
-    const curStartTime = mainClips.length > 0
-      ? Math.max(...mainClips.map((c) => c.startTime + c.duration))
-      : 3;
+    const curStartTime = mainClips.length > 0 ? Math.max(...mainClips.map((c) => c.startTime + c.duration)) : 3;
 
     const newClip: VideoClipItem = {
       id: `clip_${Date.now()}`,
@@ -241,9 +228,7 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({
 
   const handleUpdateSelectedClip = (patch: Partial<VideoClipItem>) => {
     if (!selectedClip) return;
-    const updated = project.videoClips.map((c) =>
-      c.id === selectedClip.id ? { ...c, ...patch } : c
-    );
+    const updated = project.videoClips.map((c) => (c.id === selectedClip.id ? { ...c, ...patch } : c));
     onUpdateProject({
       ...project,
       videoClips: updated,
@@ -268,7 +253,7 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({
         target === 'overlay'
           ? '同じ時間にほかのBロールがあるため移せません。Bロールの位置をずらしてください。'
           : '同じ時間に本編のクリップがあるため戻せません。本編に空きを作ってください。',
-        'error'
+        'error',
       );
       return;
     }
@@ -278,7 +263,8 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({
   const handleSetTransition = (type: TransitionType | 'cut') => {
     if (!selectedClip) return;
     handleUpdateSelectedClip({
-      transition: type === 'cut' ? undefined : { type, duration: selectedClip.transition?.duration ?? DEFAULT_TRANSITION_SEC },
+      transition:
+        type === 'cut' ? undefined : { type, duration: selectedClip.transition?.duration ?? DEFAULT_TRANSITION_SEC },
     });
   };
 
@@ -296,7 +282,7 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({
 
   const selectedLimits = selectedClip ? clipEditLimits(project, selectedClip) : null;
   const sortedClips = [...project.videoClips].sort(
-    (a, b) => Number(isOverlayClip(a)) - Number(isOverlayClip(b)) || a.startTime - b.startTime
+    (a, b) => Number(isOverlayClip(a)) - Number(isOverlayClip(b)) || a.startTime - b.startTime,
   );
 
   return (
@@ -319,9 +305,7 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({
           className="w-full py-3 border-2 border-dashed border-[#2f3b4c] hover:border-[#D4AF37] rounded-lg bg-[#141a24] hover:bg-[#192230] flex flex-col items-center justify-center space-y-1 transition-colors group cursor-pointer"
         >
           <Upload className="w-5 h-5 text-[#8A99AD] group-hover:text-[#D4AF37]" />
-          <span className="text-xs text-[#CBD5E1] group-hover:text-white font-medium">
-            PCから動画・写真を選択
-          </span>
+          <span className="text-xs text-[#CBD5E1] group-hover:text-white font-medium">PCから動画・写真を選択</span>
           <span className="text-[11px] text-[#94A3B8]">MP4, MOV, WebM, JPG, PNG対応</span>
         </button>
         <input
@@ -405,7 +389,9 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({
                   aria-pressed={isSelected}
                   className="flex items-center space-x-2 flex-1 min-w-0 -my-2 -ml-2 py-2 pl-2 text-left cursor-pointer"
                 >
-                  <span className="text-xs text-[#94A3B8] font-mono">{overlay ? `B${index + 1}` : `${index + 1}.`}</span>
+                  <span className="text-xs text-[#94A3B8] font-mono">
+                    {overlay ? `B${index + 1}` : `${index + 1}.`}
+                  </span>
                   {overlay ? (
                     <Layers className="w-3.5 h-3.5 text-[#818CF8] shrink-0" />
                   ) : clip.type === 'video' ? (
@@ -496,7 +482,9 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({
 
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div>
-              <label htmlFor="media-field-1" className="text-[#8A99AD] block mb-1">開始秒 (秒)</label>
+              <label htmlFor="media-field-1" className="text-[#8A99AD] block mb-1">
+                開始秒 (秒)
+              </label>
               <input
                 id="media-field-1"
                 type="number"
@@ -506,13 +494,17 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({
                   // Between the neighbouring clips on the same track
                   const wanted = Math.max(0, parseFloat(e.target.value) || 0);
                   const latest = selectedLimits!.latestEnd - selectedClip.duration;
-                  handleUpdateSelectedClip({ startTime: Math.max(selectedLimits!.earliestStart, Math.min(latest, wanted)) });
+                  handleUpdateSelectedClip({
+                    startTime: Math.max(selectedLimits!.earliestStart, Math.min(latest, wanted)),
+                  });
                 }}
                 className="w-full bg-[#1c2433] border border-[#2b3749] rounded px-2 py-1 text-white font-mono"
               />
             </div>
             <div>
-              <label htmlFor="media-field-2" className="text-[#8A99AD] block mb-1">表示尺 (秒)</label>
+              <label htmlFor="media-field-2" className="text-[#8A99AD] block mb-1">
+                表示尺 (秒)
+              </label>
               <input
                 id="media-field-2"
                 type="number"
@@ -548,24 +540,24 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({
               {isOverlayClip(selectedClip) ? '出入りのつなぎ' : '前のクリップからのつなぎ'}
             </span>
             <div className="grid grid-cols-4 gap-1">
-              {TRANSITION_CHOICES.filter((c) => !isOverlayClip(selectedClip) || c.type === 'cut' || c.type === 'dissolve').map(
-                (choice) => {
-                  const current = selectedClip.transition?.type ?? 'cut';
-                  return (
-                    <button
-                      key={choice.type}
-                      onClick={() => handleSetTransition(choice.type)}
-                      className={`py-1 rounded border text-[11px] transition-colors ${
-                        current === choice.type
-                          ? 'bg-[#292015] border-[#D4AF37] text-[#F7E7B4] font-semibold'
-                          : 'bg-[#121722] border-[#222c3d] text-gray-300 hover:bg-[#1a2333]'
-                      }`}
-                    >
-                      {choice.label}
-                    </button>
-                  );
-                }
-              )}
+              {TRANSITION_CHOICES.filter(
+                (c) => !isOverlayClip(selectedClip) || c.type === 'cut' || c.type === 'dissolve',
+              ).map((choice) => {
+                const current = selectedClip.transition?.type ?? 'cut';
+                return (
+                  <button
+                    key={choice.type}
+                    onClick={() => handleSetTransition(choice.type)}
+                    className={`py-1 rounded border text-[11px] transition-colors ${
+                      current === choice.type
+                        ? 'bg-[#292015] border-[#D4AF37] text-[#F7E7B4] font-semibold'
+                        : 'bg-[#121722] border-[#222c3d] text-gray-300 hover:bg-[#1a2333]'
+                    }`}
+                  >
+                    {choice.label}
+                  </button>
+                );
+              })}
             </div>
             {selectedClip.transition && (
               <div>
@@ -803,18 +795,26 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({
                         aria-valuemax={100}
                         aria-valuenow={Math.round((selectedClip.kenBurns?.focusPoint?.x ?? 0.5) * 100)}
                         aria-valuetext={`横 ${Math.round((selectedClip.kenBurns?.focusPoint?.x ?? 0.5) * 100)}%、縦 ${Math.round(
-                          (selectedClip.kenBurns?.focusPoint?.y ?? 0.5) * 100
+                          (selectedClip.kenBurns?.focusPoint?.y ?? 0.5) * 100,
                         )}%`}
                         onKeyDown={(e) => {
                           // Without a mouse: the arrow keys move the point 5% at a time
-                          const step = { ArrowLeft: [-0.05, 0], ArrowRight: [0.05, 0], ArrowUp: [0, -0.05], ArrowDown: [0, 0.05] }[e.key];
+                          const step = {
+                            ArrowLeft: [-0.05, 0],
+                            ArrowRight: [0.05, 0],
+                            ArrowUp: [0, -0.05],
+                            ArrowDown: [0, 0.05],
+                          }[e.key];
                           if (!step || e.altKey || e.ctrlKey || e.metaKey) return;
                           e.preventDefault();
                           e.stopPropagation();
                           const point = selectedClip.kenBurns?.focusPoint ?? { x: 0.5, y: 0.5 };
                           const within = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 100) / 100;
                           handleUpdateSelectedClip({
-                            kenBurns: { ...selectedClip.kenBurns!, focusPoint: { x: within(point.x + step[0]), y: within(point.y + step[1]) } },
+                            kenBurns: {
+                              ...selectedClip.kenBurns!,
+                              focusPoint: { x: within(point.x + step[0]), y: within(point.y + step[1]) },
+                            },
                           });
                         }}
                         className="relative w-full h-28 bg-black rounded border border-[#2b3749] overflow-hidden cursor-crosshair group shadow-inner"
@@ -840,7 +840,7 @@ export const MediaPanel: React.FC<MediaPanelProps> = ({
                         <div className="absolute bottom-1 right-1 bg-black/75 px-1.5 py-0.5 rounded text-[11px] font-mono text-amber-300">
                           {selectedClip.kenBurns?.focusPoint
                             ? `(${Math.round(selectedClip.kenBurns.focusPoint.x * 100)}%, ${Math.round(
-                                selectedClip.kenBurns.focusPoint.y * 100
+                                selectedClip.kenBurns.focusPoint.y * 100,
                               )}%)`
                             : '中心 (50%, 50%)'}
                         </div>

@@ -97,7 +97,7 @@ export const Timeline: React.FC<TimelineProps> = ({
   // Whether someone is speaking at the playhead (the BGM shows that it is turned down).
   // The timeline is redrawn when this flips, not on every frame of playback.
   const isNarrationNow = usePlayhead((time) =>
-    isNarrationAudibleAt(project.audioTracks, project.videoClips, time, project.mutedTracks)
+    isNarrationAudibleAt(project.audioTracks, project.videoClips, time, project.mutedTracks),
   );
 
   const handleToggleMute = (trackKey: 'video' | 'subtitles' | 'narration' | 'ambience' | 'bgm') => {
@@ -181,7 +181,7 @@ export const Timeline: React.FC<TimelineProps> = ({
     mode: DragMode,
     initialStartTime: number,
     initialDuration: number,
-    initialTrimStart = 0
+    initialTrimStart = 0,
   ) => {
     e.stopPropagation();
     onSelectTrackItem(itemType, itemId);
@@ -192,8 +192,8 @@ export const Timeline: React.FC<TimelineProps> = ({
     const limits = clip
       ? clipEditLimits(project, clip)
       : audio
-      ? { ...unlimited, ...audioEditLimits(audio) }
-      : unlimited;
+        ? { ...unlimited, ...audioEditLimits(audio) }
+        : unlimited;
 
     setDragState({
       itemType,
@@ -215,7 +215,14 @@ export const Timeline: React.FC<TimelineProps> = ({
   // What makes a timeline item reachable without a mouse: Tab stops on it, a screen reader says
   // what it is, and Enter (or Space) selects it. Once selected, Alt + arrow keys move it and
   // Alt + Shift + arrow keys change its length (handled with the other shortcuts in App).
-  const itemProps = (itemType: DragState['itemType'], itemId: string, kind: string, name: string, start: number, length: number) => ({
+  const itemProps = (
+    itemType: DragState['itemType'],
+    itemId: string,
+    kind: string,
+    name: string,
+    start: number,
+    length: number,
+  ) => ({
     role: 'button' as const,
     tabIndex: 0,
     'aria-label': `${kind}「${name}」 ${start.toFixed(1)}秒から${length.toFixed(1)}秒間`,
@@ -295,7 +302,10 @@ export const Timeline: React.FC<TimelineProps> = ({
               startTime: Math.round(startTime * 100) / 100,
               duration: Math.round(newDur * 100) / 100,
               // Trimming the head of a sped-up clip moves further through its source
-              trimStart: Math.max(0, initialTrimStart + (dragState.mode === 'trim-start' ? deltaStart * clipSpeed(c) : 0)),
+              trimStart: Math.max(
+                0,
+                initialTrimStart + (dragState.mode === 'trim-start' ? deltaStart * clipSpeed(c) : 0),
+              ),
             };
           });
           onUpdateProject({
@@ -379,7 +389,14 @@ export const Timeline: React.FC<TimelineProps> = ({
       <div
         key={clip.id}
         onMouseDown={(e) => startDrag(e, 'clip', clip.id, 'move', clip.startTime, clip.duration, clip.trimStart)}
-        {...itemProps('clip', clip.id, isOverlayClip(clip) ? 'Bロール' : clip.type === 'video' ? '動画' : '写真', clip.name, clip.startTime, clip.duration)}
+        {...itemProps(
+          'clip',
+          clip.id,
+          isOverlayClip(clip) ? 'Bロール' : clip.type === 'video' ? '動画' : '写真',
+          clip.name,
+          clip.startTime,
+          clip.duration,
+        )}
         className={`group absolute h-9 rounded px-2 flex items-center justify-between text-xs truncate border cursor-move transition-all ${
           overlay ? 'bg-[#1e1b4b] border-[#6366F1] text-[#C7D2FE]' : 'bg-[#162942] border-[#2563EB] text-[#BFDBFE]'
         } ${isSelected ? 'ring-2 ring-white shadow-xl z-20 brightness-110' : 'hover:brightness-125'}`}
@@ -393,28 +410,43 @@ export const Timeline: React.FC<TimelineProps> = ({
         {transition && (
           <div
             className={`absolute top-0 bottom-0 pointer-events-none ${
-              transition.type === 'fade_white' ? 'bg-gradient-to-r from-white/50' : transition.type === 'fade_black' ? 'bg-gradient-to-r from-black/80' : 'bg-gradient-to-r from-sky-300/50'
+              transition.type === 'fade_white'
+                ? 'bg-gradient-to-r from-white/50'
+                : transition.type === 'fade_black'
+                  ? 'bg-gradient-to-r from-black/80'
+                  : 'bg-gradient-to-r from-sky-300/50'
             } to-transparent`}
-            style={{ left: 0, width: `${Math.min(100, ((overlay ? transition.duration : transition.duration / 2) / Math.max(0.01, displayDur)) * 100)}%` }}
+            style={{
+              left: 0,
+              width: `${Math.min(100, ((overlay ? transition.duration : transition.duration / 2) / Math.max(0.01, displayDur)) * 100)}%`,
+            }}
             title={`${TRANSITION_LABELS[transition.type]} ${transition.duration}秒`}
           />
         )}
 
         {/* Left Trim Handle */}
         <div
-          onMouseDown={(e) => startDrag(e, 'clip', clip.id, 'trim-start', clip.startTime, clip.duration, clip.trimStart)}
+          onMouseDown={(e) =>
+            startDrag(e, 'clip', clip.id, 'trim-start', clip.startTime, clip.duration, clip.trimStart)
+          }
           className="absolute left-0 top-0 bottom-0 w-2.5 cursor-ew-resize bg-blue-400/40 hover:bg-blue-300 z-30 rounded-l opacity-0 group-hover:opacity-100 transition-opacity"
           title="開始位置をトリミング"
         />
 
         <span className="truncate flex items-center space-x-1 select-none pointer-events-none">
-          {overlay ? <Layers className="w-3 h-3 mr-1 inline shrink-0" /> : <Film className="w-3 h-3 mr-1 inline shrink-0" />}
+          {overlay ? (
+            <Layers className="w-3 h-3 mr-1 inline shrink-0" />
+          ) : (
+            <Film className="w-3 h-3 mr-1 inline shrink-0" />
+          )}
           <span className="truncate">{clip.name}</span>
           {clip.kenBurns?.enabled && clip.type === 'image' && (
             <span className="text-[11px] bg-blue-500/30 text-blue-200 px-1 rounded ml-1 shrink-0">KB</span>
           )}
           {speed !== 1 && (
-            <span className="text-[11px] bg-amber-500/30 text-amber-200 px-1 rounded ml-1 shrink-0 font-mono">{speed}x</span>
+            <span className="text-[11px] bg-amber-500/30 text-amber-200 px-1 rounded ml-1 shrink-0 font-mono">
+              {speed}x
+            </span>
           )}
           {isColorCorrected && (
             <span className="text-[11px] bg-pink-500/30 text-pink-200 px-1 rounded ml-1 shrink-0">色</span>
@@ -439,7 +471,10 @@ export const Timeline: React.FC<TimelineProps> = ({
   }
 
   return (
-    <section aria-label="タイムライン" className="h-[20rem] bg-[#0c0f15] border-t border-[#1d2430] flex flex-col select-none">
+    <section
+      aria-label="タイムライン"
+      className="h-[20rem] bg-[#0c0f15] border-t border-[#1d2430] flex flex-col select-none"
+    >
       {/* Timeline Toolbar Header */}
       <div className="h-8 bg-[#131722] border-b border-[#202735] px-4 flex items-center justify-between text-xs text-[#8c97a8]">
         {/* Left: Title & Editing Tools */}
@@ -509,7 +544,10 @@ export const Timeline: React.FC<TimelineProps> = ({
             >
               <ZoomOut className="w-3 h-3" aria-hidden="true" />
             </button>
-            <span className="font-mono text-[11px] text-gray-300 w-8 text-center" aria-label={`表示倍率 ${zoomLevel.toFixed(1)}倍`}>
+            <span
+              className="font-mono text-[11px] text-gray-300 w-8 text-center"
+              aria-label={`表示倍率 ${zoomLevel.toFixed(1)}倍`}
+            >
               {zoomLevel.toFixed(1)}x
             </span>
             <button
@@ -579,7 +617,10 @@ export const Timeline: React.FC<TimelineProps> = ({
           </div>
 
           {/* Track 2a: B-roll */}
-          <div className="h-11 border-b border-[#1b222d] px-2 flex items-center text-[#A5B4FC]" title="本編の上に重ねる映像（Bロール）。本編の音声はそのまま聞こえます">
+          <div
+            className="h-11 border-b border-[#1b222d] px-2 flex items-center text-[#A5B4FC]"
+            title="本編の上に重ねる映像（Bロール）。本編の音声はそのまま聞こえます"
+          >
             <div className="flex items-center space-x-1.5 truncate">
               <Layers className="w-3.5 h-3.5 text-[#818CF8] shrink-0" />
               <span className="truncate text-xs">Bロール（重ねる）</span>
@@ -664,10 +705,7 @@ export const Timeline: React.FC<TimelineProps> = ({
         </div>
 
         {/* Tracks Content Scrollable Area */}
-        <div
-          ref={scrollWrapperRef}
-          className="flex-1 overflow-x-auto overflow-y-hidden relative bg-[#090b10]"
-        >
+        <div ref={scrollWrapperRef} className="flex-1 overflow-x-auto overflow-y-hidden relative bg-[#090b10]">
           <div
             ref={containerRef}
             onClick={handleTimelineClick}
@@ -718,8 +756,8 @@ export const Timeline: React.FC<TimelineProps> = ({
                       sub.category === 'sanctuary_header'
                         ? 'bg-[#291e12] border-[#D4AF37] text-[#F7E7B4]'
                         : sub.category === 'etiquette_tip'
-                        ? 'bg-[#2b1717] border-[#C84B31] text-[#FECACA]'
-                        : 'bg-[#1b2230] border-[#384860] text-[#E2E8F0]'
+                          ? 'bg-[#2b1717] border-[#C84B31] text-[#FECACA]'
+                          : 'bg-[#1b2230] border-[#384860] text-[#E2E8F0]'
                     } ${isSelected ? 'ring-2 ring-white shadow-xl z-20 brightness-110' : 'hover:brightness-125'}`}
                     style={{
                       left: `${getPositionPercent(displayStart)}%`,
@@ -777,9 +815,7 @@ export const Timeline: React.FC<TimelineProps> = ({
                     />
 
                     <MapPin className="w-3 h-3 mr-1 text-[#4ade80] shrink-0 pointer-events-none" />
-                    <span className="truncate select-none pointer-events-none">
-                      地図: {acc.sanctuaryName.ja}
-                    </span>
+                    <span className="truncate select-none pointer-events-none">地図: {acc.sanctuaryName.ja}</span>
 
                     {/* Right Trim Handle */}
                     <div
@@ -828,10 +864,21 @@ export const Timeline: React.FC<TimelineProps> = ({
                     <div
                       key={audio.id}
                       title={audio.name}
-                      onMouseDown={(e) => startDrag(e, 'audio', audio.id, 'move', audio.startTime, audio.duration, audio.trimStart)}
-                      {...itemProps('audio', audio.id, audio.type === 'narration' ? 'ナレーション' : audio.type === 'bgm' ? 'BGM' : '環境音', audio.name, audio.startTime, audio.duration)}
+                      onMouseDown={(e) =>
+                        startDrag(e, 'audio', audio.id, 'move', audio.startTime, audio.duration, audio.trimStart)
+                      }
+                      {...itemProps(
+                        'audio',
+                        audio.id,
+                        audio.type === 'narration' ? 'ナレーション' : audio.type === 'bgm' ? 'BGM' : '環境音',
+                        audio.name,
+                        audio.startTime,
+                        audio.duration,
+                      )}
                       className={`group absolute h-9 rounded px-2 flex items-center justify-between text-xs bg-red-950/80 border border-red-500 text-red-100 truncate cursor-move transition-all overflow-hidden ${
-                        isSelected ? 'ring-2 ring-[#D4AF37] border-[#D4AF37] shadow-xl z-20 brightness-110' : 'hover:brightness-125'
+                        isSelected
+                          ? 'ring-2 ring-[#D4AF37] border-[#D4AF37] shadow-xl z-20 brightness-110'
+                          : 'hover:brightness-125'
                       }`}
                       style={{
                         left: `${getPositionPercent(displayStart)}%`,
@@ -841,23 +888,30 @@ export const Timeline: React.FC<TimelineProps> = ({
                       {/* Left Trim Handle */}
                       <div
                         onMouseDown={(e) =>
-                          startDrag(e, 'audio', audio.id, 'trim-start', audio.startTime, audio.duration, audio.trimStart)
+                          startDrag(
+                            e,
+                            'audio',
+                            audio.id,
+                            'trim-start',
+                            audio.startTime,
+                            audio.duration,
+                            audio.trimStart,
+                          )
                         }
                         className="absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize bg-red-400/40 hover:bg-red-300 z-30 opacity-0 group-hover:opacity-100"
                       />
 
                       {/* Waveform Visualizer Background */}
                       <div className="absolute inset-0 z-0">
-                        <WaveformVisualizer
-                          waveform={audio.waveform}
-                          color="#F87171"
-                          volume={audio.volume}
-                        />
+                        <WaveformVisualizer waveform={audio.waveform} color="#F87171" volume={audio.volume} />
                       </div>
 
                       <div className="relative z-10 flex items-center space-x-1 truncate font-medium drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] select-none pointer-events-none">
                         <Mic className="w-3 h-3 mr-1 shrink-0 text-red-300" />
-                        <span className="truncate">{audio.name}{!audio.dataUrl && '（音声なし）'}</span>
+                        <span className="truncate">
+                          {audio.name}
+                          {!audio.dataUrl && '（音声なし）'}
+                        </span>
                       </div>
                       <span className="relative z-10 text-[11px] bg-black/70 px-1 rounded text-red-200 font-mono shrink-0 ml-1">
                         {Math.round(audio.volume * 100)}%
@@ -889,10 +943,21 @@ export const Timeline: React.FC<TimelineProps> = ({
                     <div
                       key={audio.id}
                       title={audio.name}
-                      onMouseDown={(e) => startDrag(e, 'audio', audio.id, 'move', audio.startTime, audio.duration, audio.trimStart)}
-                      {...itemProps('audio', audio.id, audio.type === 'narration' ? 'ナレーション' : audio.type === 'bgm' ? 'BGM' : '環境音', audio.name, audio.startTime, audio.duration)}
+                      onMouseDown={(e) =>
+                        startDrag(e, 'audio', audio.id, 'move', audio.startTime, audio.duration, audio.trimStart)
+                      }
+                      {...itemProps(
+                        'audio',
+                        audio.id,
+                        audio.type === 'narration' ? 'ナレーション' : audio.type === 'bgm' ? 'BGM' : '環境音',
+                        audio.name,
+                        audio.startTime,
+                        audio.duration,
+                      )}
                       className={`group absolute h-9 rounded px-2 flex items-center justify-between text-xs bg-emerald-950/70 border border-emerald-600/70 text-emerald-100 truncate cursor-move overflow-hidden ${
-                        isSelected ? 'ring-2 ring-[#D4AF37] border-[#D4AF37] shadow-xl z-20 brightness-110' : 'hover:brightness-125'
+                        isSelected
+                          ? 'ring-2 ring-[#D4AF37] border-[#D4AF37] shadow-xl z-20 brightness-110'
+                          : 'hover:brightness-125'
                       }`}
                       style={{
                         left: `${getPositionPercent(displayStart)}%`,
@@ -901,23 +966,30 @@ export const Timeline: React.FC<TimelineProps> = ({
                     >
                       <div
                         onMouseDown={(e) =>
-                          startDrag(e, 'audio', audio.id, 'trim-start', audio.startTime, audio.duration, audio.trimStart)
+                          startDrag(
+                            e,
+                            'audio',
+                            audio.id,
+                            'trim-start',
+                            audio.startTime,
+                            audio.duration,
+                            audio.trimStart,
+                          )
                         }
                         className="absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize bg-emerald-400/40 hover:bg-emerald-300 z-30 opacity-0 group-hover:opacity-100"
                       />
 
                       {/* Waveform Visualizer Background */}
                       <div className="absolute inset-0 z-0">
-                        <WaveformVisualizer
-                          waveform={audio.waveform}
-                          color="#34D399"
-                          volume={audio.volume}
-                        />
+                        <WaveformVisualizer waveform={audio.waveform} color="#34D399" volume={audio.volume} />
                       </div>
 
                       <div className="relative z-10 flex items-center space-x-1 truncate font-medium drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] select-none pointer-events-none">
                         <Wind className="w-3 h-3 mr-1 shrink-0 text-emerald-300" />
-                        <span className="truncate">{audio.name}{!audio.dataUrl && '（音声なし）'}</span>
+                        <span className="truncate">
+                          {audio.name}
+                          {!audio.dataUrl && '（音声なし）'}
+                        </span>
                       </div>
                       <span className="relative z-10 text-[11px] bg-black/70 px-1 rounded text-emerald-200 font-mono shrink-0 ml-1">
                         {Math.round(audio.volume * 100)}%
@@ -948,10 +1020,21 @@ export const Timeline: React.FC<TimelineProps> = ({
                     <div
                       key={audio.id}
                       title={audio.name}
-                      onMouseDown={(e) => startDrag(e, 'audio', audio.id, 'move', audio.startTime, audio.duration, audio.trimStart)}
-                      {...itemProps('audio', audio.id, audio.type === 'narration' ? 'ナレーション' : audio.type === 'bgm' ? 'BGM' : '環境音', audio.name, audio.startTime, audio.duration)}
+                      onMouseDown={(e) =>
+                        startDrag(e, 'audio', audio.id, 'move', audio.startTime, audio.duration, audio.trimStart)
+                      }
+                      {...itemProps(
+                        'audio',
+                        audio.id,
+                        audio.type === 'narration' ? 'ナレーション' : audio.type === 'bgm' ? 'BGM' : '環境音',
+                        audio.name,
+                        audio.startTime,
+                        audio.duration,
+                      )}
                       className={`group absolute h-9 rounded px-2 flex items-center justify-between text-xs bg-indigo-950/70 border border-indigo-500/70 text-indigo-100 truncate cursor-move overflow-hidden ${
-                        isSelected ? 'ring-2 ring-[#D4AF37] border-[#D4AF37] shadow-xl z-20 brightness-110' : 'hover:brightness-125'
+                        isSelected
+                          ? 'ring-2 ring-[#D4AF37] border-[#D4AF37] shadow-xl z-20 brightness-110'
+                          : 'hover:brightness-125'
                       }`}
                       style={{
                         left: `${getPositionPercent(displayStart)}%`,
@@ -960,7 +1043,15 @@ export const Timeline: React.FC<TimelineProps> = ({
                     >
                       <div
                         onMouseDown={(e) =>
-                          startDrag(e, 'audio', audio.id, 'trim-start', audio.startTime, audio.duration, audio.trimStart)
+                          startDrag(
+                            e,
+                            'audio',
+                            audio.id,
+                            'trim-start',
+                            audio.startTime,
+                            audio.duration,
+                            audio.trimStart,
+                          )
                         }
                         className="absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize bg-indigo-400/40 hover:bg-indigo-300 z-30 opacity-0 group-hover:opacity-100"
                       />
@@ -978,7 +1069,10 @@ export const Timeline: React.FC<TimelineProps> = ({
 
                       <div className="relative z-10 flex items-center space-x-1 truncate font-medium drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] select-none pointer-events-none">
                         <Music className="w-3 h-3 mr-1 shrink-0 text-indigo-300" />
-                        <span className="truncate">{audio.name}{!audio.dataUrl && '（音声なし）'}</span>
+                        <span className="truncate">
+                          {audio.name}
+                          {!audio.dataUrl && '（音声なし）'}
+                        </span>
                       </div>
 
                       <div className="relative z-10 flex items-center space-x-1 shrink-0 ml-1">

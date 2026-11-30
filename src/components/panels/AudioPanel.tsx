@@ -37,7 +37,10 @@ interface AudioPanelProps {
 const PlayheadNeedle: React.FC<{ duration: number }> = ({ duration }) => {
   const percent = usePlayhead((time) => Math.round((time / Math.max(1, duration)) * 1000) / 10);
   return (
-    <div className="absolute top-0 bottom-0 w-0.5 bg-[#C84B31] pointer-events-none z-10" style={{ left: `${percent}%` }}>
+    <div
+      className="absolute top-0 bottom-0 w-0.5 bg-[#C84B31] pointer-events-none z-10"
+      style={{ left: `${percent}%` }}
+    >
       <div className="w-2.5 h-2.5 -ml-[4px] -mt-0.5 bg-[#C84B31] rotate-45 rounded-xs shadow" />
     </div>
   );
@@ -67,10 +70,7 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
   const currentProfile = LOUDNESS_PROFILES[selectedProfile];
 
   // Active track for trimming and timing inspection
-  const activeTrack =
-    project.audioTracks.find((t) => t.id === selectedAudioId) ||
-    project.audioTracks[0] ||
-    null;
+  const activeTrack = project.audioTracks.find((t) => t.id === selectedAudioId) || project.audioTracks[0] || null;
 
   // Measured loudness of each sound file at 100% volume (LUFS), keyed by file URL
   const [measuredLufs, setMeasuredLufs] = useState<Record<string, number | null>>({});
@@ -116,9 +116,7 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
   const primaryNarrLoudness = trackLoudness(narrationTracks.find((t) => t.dataUrl) ?? narrationTracks[0]);
 
   const handleUpdateTrack = (id: string, patch: Partial<AudioTrackItem>) => {
-    const updated = project.audioTracks.map((t) =>
-      t.id === id ? { ...t, ...patch } : t
-    );
+    const updated = project.audioTracks.map((t) => (t.id === id ? { ...t, ...patch } : t));
     onUpdateProject({
       ...project,
       audioTracks: updated,
@@ -145,8 +143,8 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
         track.type === 'bgm'
           ? currentProfile.bgmTargetLufs
           : track.type === 'ambience'
-          ? currentProfile.ambienceTargetLufs
-          : currentProfile.narrationTargetLufs;
+            ? currentProfile.ambienceTargetLufs
+            : currentProfile.narrationTargetLufs;
       const result = volumeForTarget(track, target);
       let updated = track;
       if (result) {
@@ -187,7 +185,7 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
       capped > 0 ? `${capped}件は音源が小さいため100%で頭打ち` : '',
     ].filter(Boolean);
     setNormalizationNotice(
-      `【${currentProfile.name}】基準に${summary.length}トラックの音量を補正しました。${notes.length ? `（${notes.join('、')}）` : ''}`
+      `【${currentProfile.name}】基準に${summary.length}トラックの音量を補正しました。${notes.length ? `（${notes.join('、')}）` : ''}`,
     );
     setTimeout(() => setNormalizationNotice(null), 6000);
   };
@@ -209,21 +207,21 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
     setNormalizationNotice(
       `「${track.name}」を目標値 ${targetLufs} LUFS に補正 (${sign} dB / 音量 ${Math.round(result.volume * 100)}%)${
         result.capped ? '。音源が小さいため100%で頭打ちです' : ''
-      }`
+      }`,
     );
     setTimeout(() => setNormalizationNotice(null), 4000);
   };
 
-  const handleUploadAudio = async (
-    e: React.ChangeEvent<HTMLInputElement>,
-    type: 'bgm' | 'ambience'
-  ) => {
+  const handleUploadAudio = async (e: React.ChangeEvent<HTMLInputElement>, type: 'bgm' | 'ambience') => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     // If the file cannot be kept in this browser, it is still usable until the page is reloaded
     const blobKey = await saveMediaFile(file).catch(() => {
-      notify(`「${file.name}」をブラウザに保存できませんでした。ページを再読み込みすると、この音声は鳴らなくなります。`, 'error');
+      notify(
+        `「${file.name}」をブラウザに保存できませんでした。ページを再読み込みすると、この音声は鳴らなくなります。`,
+        'error',
+      );
       return undefined;
     });
     const url = URL.createObjectURL(file);
@@ -254,9 +252,10 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
     onUpdateProject((prev) => {
       const track = { ...newTrack, duration: prev.duration };
       const existingIndex = prev.audioTracks.findIndex((t) => t.type === type);
-      const audioTracks = existingIndex >= 0
-        ? prev.audioTracks.map((t, i) => (i === existingIndex ? track : t))
-        : [...prev.audioTracks, track];
+      const audioTracks =
+        existingIndex >= 0
+          ? prev.audioTracks.map((t, i) => (i === existingIndex ? track : t))
+          : [...prev.audioTracks, track];
       return { ...prev, audioTracks, updatedAt: new Date().toISOString() };
     });
   };
@@ -281,9 +280,7 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
 
         {/* Profile Tabs */}
         <div className="space-y-1.5">
-          <div className="text-xs text-gray-300 font-medium block">
-            目標ラウドネス基準プロファイル:
-          </div>
+          <div className="text-xs text-gray-300 font-medium block">目標ラウドネス基準プロファイル:</div>
           <div className="grid grid-cols-3 gap-1.5">
             {(['youtube', 'sacred_calm', 'shorts'] as const).map((key) => {
               const prof = LOUDNESS_PROFILES[key];
@@ -326,7 +323,9 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
               </span>
               <span className="font-mono text-gray-300">
                 {primaryNarrLoudness.label}
-                <span className="text-[#94A3B8] ml-1.5 font-normal">/ 目標 {currentProfile.narrationTargetLufs} LUFS</span>
+                <span className="text-[#94A3B8] ml-1.5 font-normal">
+                  / 目標 {currentProfile.narrationTargetLufs} LUFS
+                </span>
               </span>
             </div>
             <div className="w-full bg-[#1e2838] h-1.5 rounded-full overflow-hidden">
@@ -370,7 +369,9 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
               </span>
               <span className="font-mono text-gray-300">
                 {ambienceLoudness.label}
-                <span className="text-[#94A3B8] ml-1.5 font-normal">/ 目標 {currentProfile.ambienceTargetLufs} LUFS</span>
+                <span className="text-[#94A3B8] ml-1.5 font-normal">
+                  / 目標 {currentProfile.ambienceTargetLufs} LUFS
+                </span>
               </span>
             </div>
             <div className="w-full bg-[#1e2838] h-1.5 rounded-full overflow-hidden">
@@ -411,7 +412,8 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
                 <div key={idx} className="flex justify-between items-center text-gray-300 font-mono">
                   <span className="truncate max-w-[140px] text-gray-200">{item.trackName}</span>
                   <span>
-                    {Math.round(item.oldVol * 100)}% → <span className="text-[#D4AF37] font-semibold">{Math.round(item.newVol * 100)}%</span> ({sign}dB)
+                    {Math.round(item.oldVol * 100)}% →{' '}
+                    <span className="text-[#D4AF37] font-semibold">{Math.round(item.newVol * 100)}%</span> ({sign}dB)
                   </span>
                 </div>
               );
@@ -476,7 +478,9 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
                 <div className="space-y-1">
                   <div className="flex justify-between text-[11px] text-gray-400 font-mono">
                     <span>0.0s</span>
-                    <span className="text-[#D4AF37] font-semibold">{activeTrack.name} ({activeTrack.duration.toFixed(1)}秒間)</span>
+                    <span className="text-[#D4AF37] font-semibold">
+                      {activeTrack.name} ({activeTrack.duration.toFixed(1)}秒間)
+                    </span>
                     <span>{Math.floor(project.duration)}s</span>
                   </div>
 
@@ -487,13 +491,29 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
                       style={{
                         left: `${(activeTrack.startTime / Math.max(1, project.duration)) * 100}%`,
                         width: `${Math.max(2, (activeTrack.duration / Math.max(1, project.duration)) * 100)}%`,
-                        borderColor: activeTrack.type === 'narration' ? '#EF4444' : activeTrack.type === 'bgm' ? '#818CF8' : '#34D399',
-                        backgroundColor: activeTrack.type === 'narration' ? 'rgba(239, 68, 68, 0.22)' : activeTrack.type === 'bgm' ? 'rgba(129, 140, 248, 0.22)' : 'rgba(52, 211, 153, 0.22)',
+                        borderColor:
+                          activeTrack.type === 'narration'
+                            ? '#EF4444'
+                            : activeTrack.type === 'bgm'
+                              ? '#818CF8'
+                              : '#34D399',
+                        backgroundColor:
+                          activeTrack.type === 'narration'
+                            ? 'rgba(239, 68, 68, 0.22)'
+                            : activeTrack.type === 'bgm'
+                              ? 'rgba(129, 140, 248, 0.22)'
+                              : 'rgba(52, 211, 153, 0.22)',
                       }}
                     >
                       <WaveformVisualizer
                         waveform={activeTrack.waveform}
-                        color={activeTrack.type === 'narration' ? '#F87171' : activeTrack.type === 'bgm' ? '#818CF8' : '#34D399'}
+                        color={
+                          activeTrack.type === 'narration'
+                            ? '#F87171'
+                            : activeTrack.type === 'bgm'
+                              ? '#818CF8'
+                              : '#34D399'
+                        }
                         volume={activeTrack.volume}
                       />
                     </div>
@@ -507,14 +527,20 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
                 <div className="grid grid-cols-2 gap-1.5 pt-1">
                   <button
                     onClick={() => {
-                      const newStart = Math.max(0, Math.min(project.duration - 0.5, Math.floor(getPlayhead() * 10) / 10));
+                      const newStart = Math.max(
+                        0,
+                        Math.min(project.duration - 0.5, Math.floor(getPlayhead() * 10) / 10),
+                      );
                       handleUpdateTrack(activeTrack.id, { startTime: newStart });
                     }}
                     className="py-1 px-2 bg-[#172130] hover:bg-[#202d42] border border-[#2a3c57] rounded text-xs text-[#93C5FD] flex items-center justify-center space-x-1 cursor-pointer transition-colors"
                     title="現在位置に音声クリップの開始時間を移動"
                   >
                     <Crosshair className="w-3 h-3 text-[#60A5FA]" />
-                    <span>再生位置 (<PlayheadSeconds digits={1} />s) から開始</span>
+                    <span>
+                      再生位置 (<PlayheadSeconds digits={1} />
+                      s) から開始
+                    </span>
                   </button>
 
                   <button
@@ -529,7 +555,10 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
                     title="現在位置でクリップをカット（終了）"
                   >
                     <Scissors className="w-3 h-3 text-red-400" />
-                    <span>再生位置 (<PlayheadSeconds digits={1} />s) で終了</span>
+                    <span>
+                      再生位置 (<PlayheadSeconds digits={1} />
+                      s) で終了
+                    </span>
                   </button>
                 </div>
 
@@ -565,9 +594,7 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
                     max={Math.max(1, project.duration - 0.5)}
                     step="0.1"
                     value={activeTrack.startTime}
-                    onChange={(e) =>
-                      handleUpdateTrack(activeTrack.id, { startTime: parseFloat(e.target.value) })
-                    }
+                    onChange={(e) => handleUpdateTrack(activeTrack.id, { startTime: parseFloat(e.target.value) })}
                     className="w-full h-1.5 bg-[#1f293a] accent-[#D4AF37] cursor-pointer"
                   />
 
@@ -633,9 +660,7 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
                     max={Math.max(project.duration, 60)}
                     step="0.1"
                     value={activeTrack.duration}
-                    onChange={(e) =>
-                      handleUpdateTrack(activeTrack.id, { duration: parseFloat(e.target.value) })
-                    }
+                    onChange={(e) => handleUpdateTrack(activeTrack.id, { duration: parseFloat(e.target.value) })}
                     className="w-full h-1.5 bg-[#1f293a] accent-[#60A5FA] cursor-pointer"
                   />
 
@@ -695,9 +720,7 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
                     max="5.0"
                     step="0.05"
                     value={activeTrack.trimStart || 0}
-                    onChange={(e) =>
-                      handleUpdateTrack(activeTrack.id, { trimStart: parseFloat(e.target.value) })
-                    }
+                    onChange={(e) => handleUpdateTrack(activeTrack.id, { trimStart: parseFloat(e.target.value) })}
                     className="w-full h-1.5 bg-[#1f293a] accent-amber-400 cursor-pointer"
                   />
 
@@ -751,9 +774,7 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
                         max="4.0"
                         step="0.1"
                         value={activeTrack.fadeInSec ?? (activeTrack.type === 'narration' ? 0.05 : 1.5)}
-                        onChange={(e) =>
-                          handleUpdateTrack(activeTrack.id, { fadeInSec: parseFloat(e.target.value) })
-                        }
+                        onChange={(e) => handleUpdateTrack(activeTrack.id, { fadeInSec: parseFloat(e.target.value) })}
                         className="w-full h-1 bg-[#1f293a] accent-emerald-400 cursor-pointer"
                       />
                       <div className="flex space-x-1 text-[11px]">
@@ -793,9 +814,7 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
                         max="5.0"
                         step="0.1"
                         value={activeTrack.fadeOutSec ?? (activeTrack.type === 'narration' ? 0.1 : 2.0)}
-                        onChange={(e) =>
-                          handleUpdateTrack(activeTrack.id, { fadeOutSec: parseFloat(e.target.value) })
-                        }
+                        onChange={(e) => handleUpdateTrack(activeTrack.id, { fadeOutSec: parseFloat(e.target.value) })}
                         className="w-full h-1 bg-[#1f293a] accent-emerald-400 cursor-pointer"
                       />
                       <div className="flex space-x-1 text-[11px]">
@@ -826,7 +845,8 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
                 <div className="bg-[#121924] p-2 rounded border border-[#1d2736] flex justify-between items-center text-xs text-gray-300">
                   <span className="text-gray-400">タイムライン再生区間:</span>
                   <span className="font-mono text-[#F7E7B4] font-semibold">
-                    {activeTrack.startTime.toFixed(1)}s 〜 {(activeTrack.startTime + activeTrack.duration).toFixed(1)}s (有効長: {activeTrack.duration.toFixed(1)}s)
+                    {activeTrack.startTime.toFixed(1)}s 〜 {(activeTrack.startTime + activeTrack.duration).toFixed(1)}s
+                    (有効長: {activeTrack.duration.toFixed(1)}s)
                   </span>
                 </div>
               </div>
@@ -842,7 +862,9 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
             <Mic className="w-4 h-4 text-red-400" />
             <span>ブラウザ直接 ナレーション収録</span>
           </span>
-          <span className="text-[11px] text-gray-400 font-mono">現在位置: <PlayheadSeconds digits={1} />s</span>
+          <span className="text-[11px] text-gray-400 font-mono">
+            現在位置: <PlayheadSeconds digits={1} />s
+          </span>
         </div>
 
         <p className="text-xs text-[#8A99AD] leading-relaxed">
@@ -865,7 +887,11 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
           ) : (
             <>
               <Mic className="w-4 h-4 text-red-400" />
-              <span>マイク録音を開始（<PlayheadSeconds digits={1} />sから）</span>
+              <span>
+                マイク録音を開始（
+                <PlayheadSeconds digits={1} />
+                sから）
+              </span>
             </>
           )}
         </button>
@@ -877,10 +903,7 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
             {narrationTracks.map((narr) => {
               const narrLoud = trackLoudness(narr);
               return (
-                <div
-                  key={narr.id}
-                  className="bg-[#1b1717] border border-[#3d2424] rounded-lg p-2.5 space-y-2 text-xs"
-                >
+                <div key={narr.id} className="bg-[#1b1717] border border-[#3d2424] rounded-lg p-2.5 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
                     <div className="truncate flex items-center space-x-2">
                       <Mic className="w-3.5 h-3.5 text-red-400 shrink-0" />
@@ -976,11 +999,7 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
 
               {/* BGM Waveform Visualizer Preview */}
               <div className="h-6 w-full bg-[#111722] rounded mt-2 px-1 border border-[#1f2838] overflow-hidden flex items-center">
-                <WaveformVisualizer
-                  waveform={bgmTrack.waveform}
-                  color="#818CF8"
-                  volume={bgmTrack.volume}
-                />
+                <WaveformVisualizer waveform={bgmTrack.waveform} color="#818CF8" volume={bgmTrack.volume} />
               </div>
             </div>
 
@@ -1065,7 +1084,8 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
           <div className="bg-[#192130] p-2.5 rounded border border-[#263345] space-y-2 text-xs">
             <div className="flex justify-between items-center text-gray-300">
               <span>
-                環境音音量: <span className="font-mono text-emerald-400">{Math.round(ambienceTrack.volume * 100)}%</span>
+                環境音音量:{' '}
+                <span className="font-mono text-emerald-400">{Math.round(ambienceTrack.volume * 100)}%</span>
                 <span className="text-[11px] text-gray-400 ml-1.5 font-mono">({ambienceLoudness.label})</span>
               </span>
               <button
@@ -1085,19 +1105,13 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
               max="1"
               step="0.05"
               value={ambienceTrack.volume}
-              onChange={(e) =>
-                handleUpdateTrack(ambienceTrack.id, { volume: parseFloat(e.target.value) })
-              }
+              onChange={(e) => handleUpdateTrack(ambienceTrack.id, { volume: parseFloat(e.target.value) })}
               className="w-full h-1.5 bg-[#2b3a4f] accent-emerald-400"
             />
 
             {/* Ambience Waveform Visualizer Preview */}
             <div className="h-6 w-full bg-[#111722] rounded mt-2 px-1 border border-[#1f2838] overflow-hidden flex items-center">
-              <WaveformVisualizer
-                waveform={ambienceTrack.waveform}
-                color="#34D399"
-                volume={ambienceTrack.volume}
-              />
+              <WaveformVisualizer waveform={ambienceTrack.waveform} color="#34D399" volume={ambienceTrack.volume} />
             </div>
           </div>
         )}

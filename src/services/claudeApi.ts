@@ -55,10 +55,11 @@ const TRANSLATION_FORMAT = betaJSONSchemaOutputFormat({
 
 /** System prompt for translating shrine captions, with the glossary terms to keep consistent */
 function translationSystem(glossary: GlossaryItem[]): Anthropic.Beta.BetaTextBlockParam[] {
-  const glossaryPrompt = glossary.length > 0
-    ? `\nUse the following official Sanctuary & Shinto terminology glossary for consistent translation:
-${glossary.map(g => `- Japanese: "${g.japanese}" -> English: "${g.english}"`).join('\n')}`
-    : '';
+  const glossaryPrompt =
+    glossary.length > 0
+      ? `\nUse the following official Sanctuary & Shinto terminology glossary for consistent translation:
+${glossary.map((g) => `- Japanese: "${g.japanese}" -> English: "${g.english}"`).join('\n')}`
+      : '';
 
   const text = `You are an expert translator specializing in traditional Japanese Shinto shrines, sacred sanctuaries, rituals, and Buddhist heritage.
 Translate the provided Japanese commentary or sanctuary information into English.
@@ -83,19 +84,19 @@ function requireApiKey(apiKey: string) {
  * the option is left out); the declined answer is reported to the person instead.
  */
 const fallbackOptions = (model: ClaudeModelId) =>
-  model === 'claude-haiku-5-5'
-    ? {}
-    : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const };
+  model === 'claude-haiku-5-5' ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const };
 
 /** Added to a declined answer's message when another model might have taken the request */
 const refusalHint = (model: ClaudeModelId) =>
-  model === 'claude-haiku-5-5' ? '続けて断られる場合は、翻訳モデルを Opus 5.5 か Sonnet 5.5 に変えてお試しください。' : '';
+  model === 'claude-haiku-5-5'
+    ? '続けて断られる場合は、翻訳モデルを Opus 5.5 か Sonnet 5.5 に変えてお試しください。'
+    : '';
 
 export async function translateWithClaude(
   textToTranslate: string,
   apiKey: string,
   model: ClaudeModelId,
-  glossary: GlossaryItem[] = []
+  glossary: GlossaryItem[] = [],
 ): Promise<string> {
   if (!textToTranslate.trim()) {
     return '';
@@ -170,7 +171,7 @@ export async function translateLinesWithClaude(
   apiKey: string,
   model: ClaudeModelId,
   glossary: GlossaryItem[] = [],
-  onProgress?: (done: number) => void
+  onProgress?: (done: number) => void,
 ): Promise<Map<string, string>> {
   requireApiKey(apiKey);
   const client = new Anthropic({ apiKey: apiKey.trim(), dangerouslyAllowBrowser: true });
@@ -188,7 +189,11 @@ export async function translateLinesWithClaude(
             role: 'user',
             content: `These are consecutive on-screen captions of one shrine video, in playing order. Translate each line into English on its own (do not merge or split lines), keeping names and terms consistent across lines. Answer with one entry per line, with its id exactly as given.
 
-${JSON.stringify(chunk.map((l) => ({ id: l.id, ja: l.ja })), null, 1)}`,
+${JSON.stringify(
+  chunk.map((l) => ({ id: l.id, ja: l.ja })),
+  null,
+  1,
+)}`,
           },
         ],
         output_config: { format: BATCH_TRANSLATION_FORMAT, effort: 'low' },
@@ -237,7 +242,12 @@ export interface EditScriptClip {
 export interface EditScript {
   videoTitle: LocalizedText;
   sanctuary: { name: LocalizedText; location: LocalizedText; deity: LocalizedText; blessing: LocalizedText };
-  access: { address: LocalizedText; nearestStation: LocalizedText; parking: LocalizedText; visitingHours: LocalizedText };
+  access: {
+    address: LocalizedText;
+    nearestStation: LocalizedText;
+    parking: LocalizedText;
+    visitingHours: LocalizedText;
+  };
   clips: EditScriptClip[];
   glossary: { japanese: string; english: string }[];
 }
@@ -255,7 +265,12 @@ const EDIT_SCRIPT_FORMAT = betaJSONSchemaOutputFormat({
     videoTitle: LOCALIZED_SCHEMA,
     sanctuary: {
       type: 'object',
-      properties: { name: LOCALIZED_SCHEMA, location: LOCALIZED_SCHEMA, deity: LOCALIZED_SCHEMA, blessing: LOCALIZED_SCHEMA },
+      properties: {
+        name: LOCALIZED_SCHEMA,
+        location: LOCALIZED_SCHEMA,
+        deity: LOCALIZED_SCHEMA,
+        blessing: LOCALIZED_SCHEMA,
+      },
       required: ['name', 'location', 'deity', 'blessing'],
       additionalProperties: false,
     },
@@ -336,7 +351,7 @@ export async function generateEditScript(
   },
   apiKey: string,
   model: ClaudeModelId,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<EditScript> {
   if (!apiKey.trim()) {
     throw new Error('Claude APIキーが未設定です。「翻訳」タブの Claude API 設定でキーを保存してください。');
@@ -353,9 +368,10 @@ export async function generateEditScript(
     }
   });
 
-  const glossaryText = params.glossary.length > 0
-    ? `\n\nGlossary (use these English renderings):\n${params.glossary.map((g) => `- ${g.japanese} -> ${g.english}`).join('\n')}`
-    : '';
+  const glossaryText =
+    params.glossary.length > 0
+      ? `\n\nGlossary (use these English renderings):\n${params.glossary.map((g) => `- ${g.japanese} -> ${g.english}`).join('\n')}`
+      : '';
   content.push({
     type: 'text',
     text: `Shrine: ${params.shrineName}
@@ -377,14 +393,16 @@ Write the on-screen text for these ${params.clips.length} clips. Return exactly 
         output_config: { format: EDIT_SCRIPT_FORMAT, effort: 'medium' },
         ...fallbackOptions(model),
       },
-      { signal }
+      { signal },
     )
     .catch((error: unknown) => {
       throw new Error(describeApiError(error));
     });
 
   if (response.stop_reason === 'refusal') {
-    throw new Error(`Claudeがテロップの作成を辞退しました。メモの内容を見直して再度お試しください。${refusalHint(model)}`);
+    throw new Error(
+      `Claudeがテロップの作成を辞退しました。メモの内容を見直して再度お試しください。${refusalHint(model)}`,
+    );
   }
   if (response.stop_reason === 'max_tokens') {
     throw new Error('テロップの作成結果が途中で切れました。動画の本数を減らして再度お試しください。');

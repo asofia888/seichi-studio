@@ -75,7 +75,7 @@ async function framesAt(page: Page, bytes: Buffer, mimeType: string, times: numb
       }
       return { duration: video.duration, width: video.videoWidth, height: video.videoHeight, frames };
     },
-    { base64: bytes.toString('base64'), mimeType, times, w: GRID_W, h: GRID_H }
+    { base64: bytes.toString('base64'), mimeType, times, w: GRID_W, h: GRID_H },
   );
 }
 
@@ -110,7 +110,7 @@ async function toneLevels(page: Page, bytes: Buffer, freqs: number[], windows: [
         peak,
       };
     },
-    { base64: bytes.toString('base64'), freqs, windows }
+    { base64: bytes.toString('base64'), freqs, windows },
   );
 }
 
@@ -126,15 +126,24 @@ async function videoStats(bytes: Buffer) {
   }
 }
 
-const average = (pixels: number[][]) =>
-  [0, 1, 2].map((c) => pixels.reduce((sum, p) => sum + p[c], 0) / pixels.length);
-const center = (frame: Frame) => average(frame.pixels.filter((_, i) => Math.abs((i % GRID_W) - GRID_W / 2) <= 2 && Math.abs(Math.floor(i / GRID_W) - GRID_H / 2) <= 2));
+const average = (pixels: number[][]) => [0, 1, 2].map((c) => pixels.reduce((sum, p) => sum + p[c], 0) / pixels.length);
+const center = (frame: Frame) =>
+  average(
+    frame.pixels.filter(
+      (_, i) => Math.abs((i % GRID_W) - GRID_W / 2) <= 2 && Math.abs(Math.floor(i / GRID_W) - GRID_H / 2) <= 2,
+    ),
+  );
 /** Mean colour difference between two pictures over rows [fromRow, toRow) */
 const difference = (a: Frame, b: Frame, fromRow: number, toRow: number) => {
   const rows = (f: Frame) => f.pixels.slice(fromRow * GRID_W, toRow * GRID_W);
   const pa = rows(a);
   const pb = rows(b);
-  return pa.reduce((sum, p, i) => sum + Math.abs(p[0] - pb[i][0]) + Math.abs(p[1] - pb[i][1]) + Math.abs(p[2] - pb[i][2]), 0) / pa.length;
+  return (
+    pa.reduce(
+      (sum, p, i) => sum + Math.abs(p[0] - pb[i][0]) + Math.abs(p[1] - pb[i][1]) + Math.abs(p[2] - pb[i][2]),
+      0,
+    ) / pa.length
+  );
 };
 const isRed = ([r, g, b]: number[]) => r > 120 && g < 90 && b < 90;
 const isBlue = ([r, , b]: number[]) => b > 120 && r < 90;
@@ -305,8 +314,9 @@ test('動画の音は使う部分だけが正しい時刻に入り、60fps で�
   await pressShortcut(page, 'Delete');
   await expectSaved(
     page,
-    (p) => p.videoClips.length === 1 && p.videoClips[0].startTime === 3 && Math.abs(p.videoClips[0].trimStart - 5) < 0.01,
-    '残りの部分（素材の5秒目から）が3秒目に詰まる'
+    (p) =>
+      p.videoClips.length === 1 && p.videoClips[0].startTime === 3 && Math.abs(p.videoClips[0].trimStart - 5) < 0.01,
+    '残りの部分（素材の5秒目から）が3秒目に詰まる',
   );
 
   const file = await exportVideo(page, /^60/);
@@ -315,13 +325,24 @@ test('動画の音は使う部分だけが正しい時刻に入り、60fps で�
   expect(stats.fps).toBeCloseTo(60, 0);
 
   // The talking left (footage 5-7 s) is heard at 3-5 s of the video, and nothing after it
-  const sound = await toneLevels(page, file.bytes, [140], [[3.3, 4.7], [6, 9]]);
+  const sound = await toneLevels(
+    page,
+    file.bytes,
+    [140],
+    [
+      [3.3, 4.7],
+      [6, 9],
+    ],
+  );
   expect(sound.duration).toBeCloseTo(10, 0);
   const [talking, quiet] = sound.levels[0];
   expect(talking, '話している部分が、詰めた後の時刻で聞こえる').toBeGreaterThan(10 * quiet);
 });
 
-test('10秒ずつ作る音声の継ぎ目でも、繰り返しの頭でも、音は途切れない（動画の音・5分を超える音源・繰り返す自然音）', async ({ page, browser }) => {
+test('10秒ずつ作る音声の継ぎ目でも、繰り返しの頭でも、音は途切れない（動画の音・5分を超える音源・繰り返す自然音）', async ({
+  page,
+  browser,
+}) => {
   const VIDEO_HZ = 300;
   const WIND_HZ = 660;
   // 26 s of footage with a steady tone: on the timeline at 3-29 s, so its sound crosses the joins at 10 and 20 s
@@ -352,7 +373,8 @@ test('10秒ずつ作る音声の継ぎ目でも、繰り返しの頭でも、音
 
   // Each tone's level in 50 ms windows (a whole number of cycles of all three) every 25 ms around a
   // moment: a gap, a repeated or a skipped piece of sound there makes at least one window dip
-  const around = (t: number) => Array.from({ length: 25 }, (_, i): [number, number] => [t - 0.3 + i * 0.025, t - 0.25 + i * 0.025]);
+  const around = (t: number) =>
+    Array.from({ length: 25 }, (_, i): [number, number] => [t - 0.3 + i * 0.025, t - 0.25 + i * 0.025]);
   const moments = [10, 20, 7, 14, 21];
   const sound = await toneLevels(page, file.bytes, [VIDEO_HZ, BGM_HZ, WIND_HZ], moments.flatMap(around));
   expect(sound.duration).toBeCloseTo(29, 0); // 3 s opening + 26 s of footage
@@ -361,7 +383,11 @@ test('10秒ずつ作る音声の継ぎ目でも、繰り返しの頭でも、音
     const median = [...levels].sort((a, b) => a - b)[12];
     return { median, lowest: Math.min(...levels) / median };
   };
-  for (const [tone, name] of [[0, '動画の音'], [1, '5分を超えるBGM'], [2, '繰り返す自然音']] as const) {
+  for (const [tone, name] of [
+    [0, '動画の音'],
+    [1, '5分を超えるBGM'],
+    [2, '繰り返す自然音'],
+  ] as const) {
     moments.forEach((seconds, m) => {
       const { median, lowest } = steadiness(tone, m);
       expect(median, `${name}が ${seconds} 秒のあたりで鳴っている`).toBeGreaterThan(0.005);
