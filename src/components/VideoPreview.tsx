@@ -3,6 +3,7 @@ import { ProjectData, SupportedLanguage } from '../types';
 import { canvasRenderer } from '../services/canvasRenderer';
 import { audioEngine } from '../services/audioEngine';
 import { isOnTitleCard, pictureAt, pictureLayers } from '../services/composition';
+import { layoutSize, safeArea } from '../services/safeArea';
 import { usePlayhead } from './usePlayhead';
 import {
   Play,
@@ -15,6 +16,7 @@ import {
   MicOff,
   HelpCircle,
   Activity,
+  Scan,
 } from 'lucide-react';
 
 interface VideoPreviewProps {
@@ -103,6 +105,20 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
 
   const isLandscape = project.aspectRatio === '16:9';
 
+  // Outline of where telops stay clear of YouTube's player. Shown at first on Shorts, whose
+  // buttons, title and description cover much of the picture; the button turns it on or off.
+  const [safeGuideChoice, setSafeGuideChoice] = useState<boolean | null>(null);
+  const showSafeGuide = safeGuideChoice ?? !isLandscape;
+  const layout = layoutSize(project.aspectRatio);
+  const safe = safeArea(project.aspectRatio);
+  const safeGuideStyle = {
+    left: `${(safe.left / layout.width) * 100}%`,
+    right: `${(safe.right / layout.width) * 100}%`,
+    top: `${(safe.top / layout.height) * 100}%`,
+    bottom: `${(safe.bottom / layout.height) * 100}%`,
+    boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.22)',
+  };
+
   // No photo or video at the playhead (outside the OP/ED cards): the frame is left dark, so say why
   const hasNoPicture =
     !isOnTitleCard(project, currentTime) &&
@@ -140,6 +156,19 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
                 {project.videoClips.length === 0
                   ? '「素材」タブから写真・動画を追加してください'
                   : 'ここには写真・動画がありません（書き出すと黒い画面になります）'}
+              </span>
+            </div>
+          )}
+
+          {/* Safe area guide: on screen only, never drawn into the video */}
+          {showSafeGuide && (
+            <div
+              aria-hidden="true"
+              className="absolute pointer-events-none border border-dashed border-cyan-300/70 rounded-sm"
+              style={safeGuideStyle}
+            >
+              <span className="absolute top-1 left-1.5 text-[10px] leading-none text-cyan-100/80 bg-black/40 px-1 py-0.5 rounded-sm">
+                {isLandscape ? 'テロップの安全範囲' : 'ショートの安全範囲'}
               </span>
             </div>
           )}
@@ -265,6 +294,22 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({
           >
             {isRecordingMic ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5 text-red-400" />}
             <span>{isRecordingMic ? '録音停止' : '録音'}</span>
+          </button>
+
+          {/* Safe area guide on / off */}
+          <button
+            type="button"
+            onClick={() => setSafeGuideChoice(!showSafeGuide)}
+            aria-pressed={showSafeGuide}
+            className={`flex items-center space-x-1 px-2 py-1.5 rounded text-xs font-medium transition-colors border ${
+              showSafeGuide
+                ? 'bg-[#123039] text-[#CFFAFE] border-[#22D3EE]/60'
+                : 'bg-[#1e2735] text-[#e2e8f0] border-[#374457] hover:bg-[#283547] hover:text-white'
+            }`}
+            title="YouTube の再生画面（ショートではボタン・タイトル・説明）に隠れない範囲を、プレビューに点線で表示します。書き出す動画には入りません"
+          >
+            <Scan className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>安全範囲</span>
           </button>
 
           {/* Shortcuts Help */}

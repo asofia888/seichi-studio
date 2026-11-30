@@ -15,6 +15,7 @@ import {
   PictureLayer,
   soundEnvelopeAt,
 } from './composition';
+import { safeRect, SafeRect } from './safeArea';
 
 export interface DecodedFrame {
   image: CanvasImageSource;
@@ -33,7 +34,54 @@ export interface ExportRenderOptions {
 export const DEFAULT_VIGNETTE = 0.65;
 
 // Japanese characters that must not begin a line (kinsoku): they stay at the end of the previous line
-const NO_LINE_START = '、。，．,.・：；？！!?ー～」』）】〕〉》ゝゞぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ';
+const NO_LINE_START = '、。，．,.・：；？！!?ー～〜」』）】〕〉》ゝゞぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ';
+// ...and ones that must not end a line: they go to the next line with what they open
+const NO_LINE_END = '「『（【〔〈《';
+// Punctuation that ends a clause: a good place for a line to end, and where a phrase never continues
+const CLAUSE_END = '、。，．！？';
+// A line that has to break ends after the last of these, if that keeps it at least half full
+const PREFERRED_LINE_END = '、。，．,！？!?;；」』）】';
+
+const HIRAGANA = /^[ぁ-ゟ]+$/u;
+const KANJI = /^[一-鿿々〆]+$/u;
+const ENDS_WITH_KANJI = /[一-鿿々〆]$/u;
+
+const wordSegmenter =
+  typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter('ja', { granularity: 'word' }) : null;
+
+/**
+ * Japanese text as phrases that a line break should not split: each word together with the
+ * particles and endings after it (「参道に」「厳かな」「漂わせます。」), kanji compounds whole
+ * (「杉並木」「二礼二拍手一礼」), brackets with what they enclose. Without a word segmenter in
+ * the browser, every character is its own piece, as before.
+ */
+function japanesePhrases(run: string): string[] {
+  if (!wordSegmenter) return Array.from(run);
+  const phrases: string[] = [];
+  for (const { segment } of wordSegmenter.segment(run)) {
+    const prev = phrases[phrases.length - 1];
+    const last = prev?.slice(-1) ?? '';
+    const joinsPrevious =
+      prev !== undefined &&
+      (NO_LINE_END.includes(last) ||
+        Array.from(segment).every((ch) => NO_LINE_START.includes(ch)) ||
+        (!CLAUSE_END.includes(last) &&
+          (HIRAGANA.test(segment) || (KANJI.test(segment) && ENDS_WITH_KANJI.test(prev)))));
+    if (joinsPrevious) phrases[phrases.length - 1] = prev + segment;
+    else phrases.push(segment);
+  }
+  return phrases;
+}
+
+/**
+ * The pieces a line may break between: Latin words with their trailing space, runs of white
+ * space, and Japanese phrases
+ */
+export function lineBreakUnits(text: string): string[] {
+  return (text.match(/[^\s　-鿿＀-￯]+\s*|\s+|[　-鿿＀-￯]+/gu) || []).flatMap((t) =>
+    /^[　-鿿＀-￯]/u.test(t) && !/^\s/u.test(t) ? japanesePhrases(t) : [t],
+  );
+}
 
 export class CanvasRenderer {
   private imageCache: Map<string, HTMLImageElement> = new Map();
@@ -68,33 +116,50 @@ export class CanvasRenderer {
 
   /**
    * Break text into lines no wider than maxWidth in the current ctx.font.
-   * Latin text breaks at spaces; Japanese may break between any characters (except before
-   * closing punctuation). Text beyond maxLines is cut off with an ellipsis.
+   * Latin text breaks at spaces and Japanese between phrases, so a word is never cut in two
+   * (「厳か｜な」); a line that has to break ends at a comma or 、。 when that keeps it at least
+   * half full. Text beyond maxLines is cut off with an ellipsis.
    */
   private wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
     const fits = (s: string) => ctx.measureText(s).width <= maxWidth;
-    // Latin words (with their trailing space) stay whole; every other character is its own token
-    const tokens = (text.match(/[^\s　-鿿＀-￯]+\s*|\s+|[\s\S]/gu) || []).flatMap((t) =>
-      fits(t.trimEnd()) ? [t] : Array.from(t),
-    ); // a word wider than a line is split anyway
+    // A piece wider than a line is split anyway
+    const tokens = lineBreakUnits(text).flatMap((t) => (fits(t.trimEnd()) ? [t] : Array.from(t)));
 
     const lines: string[] = [];
-    let line = '';
+    let line: string[] = []; // the pieces on the line being filled
+    const textOf = (pieces: string[]) => pieces.join('');
+    const startLine = (pieces: string[]) => (pieces.length > 0 ? [pieces[0].trimStart(), ...pieces.slice(1)] : []);
+    // Where to end the line instead, after a clause: the number of pieces it keeps, or 0 for none
+    const clauseBreak = (pieces: string[], next: string) => {
+      for (let keep = pieces.length - 1; keep > 0; keep--) {
+        const kept = textOf(pieces.slice(0, keep)).trimEnd();
+        if (!PREFERRED_LINE_END.includes(kept.slice(-1))) continue;
+        if (ctx.measureText(kept).width < maxWidth / 2) return 0;
+        return fits((textOf(startLine(pieces.slice(keep))) + next).trimEnd()) ? keep : 0;
+      }
+      return 0;
+    };
+
     for (const token of tokens) {
       if (token.includes('\n')) {
-        lines.push(line.trimEnd());
-        line = '';
+        lines.push(textOf(line).trimEnd());
+        line = [];
         continue;
       }
-      const candidate = line + token;
-      if (line.trim() && !fits(candidate.trimEnd()) && !NO_LINE_START.includes(token[0])) {
-        lines.push(line.trimEnd());
-        line = token.trimStart();
+      if (textOf(line).trim() && !fits((textOf(line) + token).trimEnd()) && !NO_LINE_START.includes(token[0])) {
+        const keep = clauseBreak(line, token);
+        if (keep > 0) {
+          lines.push(textOf(line.slice(0, keep)).trimEnd());
+          line = [...startLine(line.slice(keep)), token];
+        } else {
+          lines.push(textOf(line).trimEnd());
+          line = startLine([token]);
+        }
       } else {
-        line = candidate;
+        line.push(token);
       }
     }
-    if (line.trim()) lines.push(line.trimEnd());
+    if (textOf(line).trim()) lines.push(textOf(line).trimEnd());
 
     if (lines.length <= maxLines) return lines;
     const kept = lines.slice(0, maxLines);
@@ -166,6 +231,8 @@ export class CanvasRenderer {
     const isLandscape = project.aspectRatio === '16:9';
     const W = isLandscape ? 1920 : 1080;
     const H = isLandscape ? 1080 : 1920;
+    // Text and cards stay where YouTube's player never covers them (on Shorts: its buttons and captions)
+    const area = safeRect(project.aspectRatio);
 
     // Ensure canvas dimensions match target; everything is laid out in W x H and scaled to it
     const pixelScale = exportOptions?.pixelScale ?? 1;
@@ -191,14 +258,14 @@ export class CanvasRenderer {
 
     // 2. Render OP if within opening time
     if (project.branding.opDuration > 0 && currentTime < project.branding.opDuration) {
-      this.renderOpeningCard(ctx, project, currentTime, W, H, displayLang);
+      this.renderOpeningCard(ctx, project, currentTime, W, H, area, displayLang);
       return;
     }
 
     // 3. Render ED if within ending time
     const edStart = project.duration - project.branding.edDuration;
     if (project.branding.edDuration > 0 && currentTime >= edStart) {
-      this.renderEndingCard(ctx, project, currentTime - edStart, W, H, displayLang);
+      this.renderEndingCard(ctx, project, currentTime - edStart, W, H, area, displayLang);
       return;
     }
 
@@ -228,11 +295,11 @@ export class CanvasRenderer {
 
       for (const sub of activeSubs) {
         if (sub.category === 'sanctuary_header') {
-          this.renderSanctuaryHeaderCard(ctx, sub, W, H, isLandscape, displayLang);
+          this.renderSanctuaryHeaderCard(ctx, sub, area, isLandscape, displayLang);
         } else if (sub.category === 'etiquette_tip') {
-          this.renderEtiquetteTipCard(ctx, sub, W, H, isLandscape, displayLang);
+          this.renderEtiquetteTipCard(ctx, sub, area, isLandscape, displayLang);
         } else {
-          this.renderCommentarySubtitle(ctx, sub, W, H, isLandscape, displayLang);
+          this.renderCommentarySubtitle(ctx, sub, area, isLandscape, displayLang);
         }
       }
 
@@ -241,7 +308,7 @@ export class CanvasRenderer {
         (a) => currentTime >= a.startTime && currentTime < a.startTime + a.duration,
       );
       if (activeAccessCard) {
-        this.renderAccessCard(ctx, activeAccessCard, currentTime, W, H, isLandscape, displayLang);
+        this.renderAccessCard(ctx, activeAccessCard, currentTime, area, isLandscape, displayLang);
       }
     }
   }
@@ -419,13 +486,12 @@ export class CanvasRenderer {
   }
 
   /**
-   * 1. 聖地名カード (Sanctuary Header Card)
+   * 1. 聖地名カード (Sanctuary Header Card), at the top left of the safe area
    */
   private renderSanctuaryHeaderCard(
     ctx: CanvasRenderingContext2D,
     sub: MultilingualSubtitleItem,
-    W: number,
-    H: number,
+    area: SafeRect,
     isLandscape: boolean,
     lang: SupportedLanguage,
   ) {
@@ -437,45 +503,46 @@ export class CanvasRenderer {
     const blessing = sub.sanctuaryMeta?.blessing[lang] || sub.sanctuaryMeta?.blessing.ja || '';
 
     if (isLandscape) {
-      // 16:9 Landscape Card: Elegant top-left or centered traditional plaque
-      const cardW = 680;
-      const cardH = 260;
-      const x = 90;
-      const y = 90;
+      // 16:9 Landscape Card: traditional plaque at the top left
+      const cardW = 900;
+      const cardH = 344;
+      const x = area.left;
+      const y = area.top;
 
       // Dark lacquered wood background with gold borders
       ctx.fillStyle = 'rgba(11, 14, 18, 0.88)';
       ctx.beginPath();
-      ctx.roundRect(x, y, cardW, cardH, 8);
+      ctx.roundRect(x, y, cardW, cardH, 10);
       ctx.fill();
 
       // Gold border
       ctx.strokeStyle = '#D4AF37';
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 3;
       ctx.stroke();
 
       // Inner thin border
       ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x + 8, y + 8, cardW - 16, cardH - 16);
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x + 10, y + 10, cardW - 20, cardH - 20);
 
       // Vermilion accent seal
       ctx.fillStyle = '#C84B31';
-      ctx.fillRect(x + 28, y + 26, 6, 42);
+      ctx.fillRect(x + 34, y + 34, 8, 62);
 
       // Title (Shrine Name)
-      const textRight = x + cardW - 30;
+      const textLeft = x + 62;
+      const textRight = x + cardW - 40;
       ctx.fillStyle = '#FFFFFF';
       ctx.textAlign = 'left';
       this.drawFittedText(
         ctx,
         name,
-        x + 46,
-        y + 62,
-        textRight - (x + 46),
+        textLeft,
+        y + 88,
+        textRight - textLeft,
         `bold {size}px 'Shippori Mincho', 'Noto Serif JP', serif`,
-        42,
-        28,
+        64,
+        40,
       );
 
       // Location
@@ -484,45 +551,46 @@ export class CanvasRenderer {
         this.drawFittedText(
           ctx,
           `📍 ${location}`,
-          x + 46,
-          y + 104,
-          textRight - (x + 46),
+          textLeft,
+          y + 144,
+          textRight - textLeft,
           `500 {size}px 'Noto Serif JP', serif`,
-          20,
-          15,
+          32,
+          24,
         );
       }
 
       // Divider
       ctx.strokeStyle = 'rgba(212, 175, 55, 0.25)';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(x + 30, y + 124);
-      ctx.lineTo(x + cardW - 30, y + 124);
+      ctx.moveTo(x + 36, y + 174);
+      ctx.lineTo(x + cardW - 36, y + 174);
       ctx.stroke();
 
       // Labels and values; values start after the widest label so English labels never overlap them
-      const labelFont = `600 18px 'Noto Serif JP', serif`;
+      const labelFont = `600 30px 'Noto Serif JP', serif`;
       const deityLabel = lang === 'ja' ? '【御祭神】' : '【Deity】';
       const blessingLabel = lang === 'ja' ? '【ご利益】' : '【Blessing】';
       ctx.font = labelFont;
       const valueX =
-        x + 30 + Math.max(100, Math.max(ctx.measureText(deityLabel).width, ctx.measureText(blessingLabel).width) + 12);
+        x + 36 + Math.max(150, Math.max(ctx.measureText(deityLabel).width, ctx.measureText(blessingLabel).width) + 18);
 
       // Deity (御祭神)
       if (deity) {
         ctx.fillStyle = 'rgba(247, 246, 242, 0.7)';
         ctx.font = labelFont;
-        ctx.fillText(deityLabel, x + 30, y + 162);
+        ctx.fillText(deityLabel, x + 36, y + 236);
         ctx.fillStyle = '#F7F6F2';
         this.drawFittedText(
           ctx,
           deity,
           valueX,
-          y + 162,
+          y + 236,
           textRight - valueX,
           `500 {size}px 'Shippori Mincho', serif`,
-          21,
-          15,
+          34,
+          26,
         );
       }
 
@@ -530,65 +598,57 @@ export class CanvasRenderer {
       if (blessing) {
         ctx.fillStyle = 'rgba(247, 246, 242, 0.7)';
         ctx.font = labelFont;
-        ctx.fillText(blessingLabel, x + 30, y + 208);
+        ctx.fillText(blessingLabel, x + 36, y + 298);
         ctx.fillStyle = '#E8D595';
         this.drawFittedText(
           ctx,
           blessing,
           valueX,
-          y + 208,
+          y + 298,
           textRight - valueX,
           `500 {size}px 'Shippori Mincho', serif`,
-          20,
-          15,
+          34,
+          26,
         );
       }
     } else {
-      // 9:16 Shorts Card: Centered compact shrine badge
-      const cardW = W - 100;
-      const cardH = 340;
-      const x = 50;
-      const y = 140;
+      // 9:16 Shorts Card: shrine badge across the top of the safe area
+      const cardW = area.width;
+      const cardH = 430;
+      const x = area.left;
+      const y = area.top;
+      const cx = x + cardW / 2;
 
       ctx.fillStyle = 'rgba(11, 14, 18, 0.9)';
       ctx.beginPath();
-      ctx.roundRect(x, y, cardW, cardH, 12);
+      ctx.roundRect(x, y, cardW, cardH, 14);
       ctx.fill();
 
       ctx.strokeStyle = '#D4AF37';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3.5;
       ctx.stroke();
 
-      const textW = cardW - 60;
+      const textW = cardW - 64;
       ctx.fillStyle = '#FFFFFF';
       ctx.textAlign = 'center';
-      this.drawFittedText(ctx, name, W / 2, y + 70, textW, `bold {size}px 'Shippori Mincho', serif`, 44, 28);
+      this.drawFittedText(ctx, name, cx, y + 100, textW, `bold {size}px 'Shippori Mincho', serif`, 72, 44);
 
       if (location) {
         ctx.fillStyle = '#D4AF37';
-        this.drawFittedText(
-          ctx,
-          `📍 ${location}`,
-          W / 2,
-          y + 115,
-          textW,
-          `500 {size}px 'Noto Serif JP', serif`,
-          24,
-          17,
-        );
+        this.drawFittedText(ctx, `📍 ${location}`, cx, y + 166, textW, `500 {size}px 'Noto Serif JP', serif`, 40, 28);
       }
 
       if (deity) {
         ctx.fillStyle = 'rgba(247, 246, 242, 0.7)';
-        ctx.font = `600 20px 'Noto Serif JP', serif`;
-        ctx.fillText(lang === 'ja' ? '御祭神' : 'Enshrined Deity', W / 2, y + 175);
+        ctx.font = `600 32px 'Noto Serif JP', serif`;
+        ctx.fillText(lang === 'ja' ? '御祭神' : 'Enshrined Deity', cx, y + 246);
         ctx.fillStyle = '#F7F6F2';
-        this.drawFittedText(ctx, deity, W / 2, y + 215, textW, `500 {size}px 'Shippori Mincho', serif`, 26, 18);
+        this.drawFittedText(ctx, deity, cx, y + 310, textW, `500 {size}px 'Shippori Mincho', serif`, 46, 30);
       }
 
       if (blessing) {
         ctx.fillStyle = '#E8D595';
-        this.drawFittedText(ctx, blessing, W / 2, y + 285, textW, `500 {size}px 'Noto Serif JP', serif`, 22, 16);
+        this.drawFittedText(ctx, blessing, cx, y + 384, textW, `500 {size}px 'Noto Serif JP', serif`, 40, 28);
       }
     }
 
@@ -596,13 +656,12 @@ export class CanvasRenderer {
   }
 
   /**
-   * 2. 解説テロップ (Commentary Subtitle)
+   * 2. 解説テロップ (Commentary Subtitle), along the bottom of the safe area
    */
   private renderCommentarySubtitle(
     ctx: CanvasRenderingContext2D,
     sub: MultilingualSubtitleItem,
-    W: number,
-    H: number,
+    area: SafeRect,
     isLandscape: boolean,
     lang: SupportedLanguage,
   ) {
@@ -611,57 +670,60 @@ export class CanvasRenderer {
 
     ctx.save();
 
-    const fontSize = isLandscape ? 38 : 34;
+    const fontSize = isLandscape ? 60 : 64;
     ctx.font = `600 ${fontSize}px 'Shippori Mincho', 'Noto Serif JP', serif`;
     ctx.textAlign = 'center';
 
-    // Long lines (English translations especially) wrap; the banner grows upward from a fixed bottom edge
-    const paddingX = 40;
-    const lines = this.wrapText(ctx, text, W - 80 - paddingX * 2, isLandscape ? 3 : 4);
+    // Long lines (English translations especially) wrap; the banner grows upward from the bottom of the safe area
+    const paddingX = isLandscape ? 48 : 32;
+    const paddingY = Math.round(fontSize * 0.4);
+    const lines = this.wrapText(ctx, text, area.width - paddingX * 2, isLandscape ? 3 : 4);
+    if (lines.length === 0) {
+      ctx.restore();
+      return;
+    }
     const lineHeight = Math.round(fontSize * 1.35);
     const textWidth = Math.max(...lines.map((l) => ctx.measureText(l).width));
-    const bannerW = Math.min(W - 80, textWidth + paddingX * 2);
-    const bannerH = fontSize + 40 + (lines.length - 1) * lineHeight;
-    const bannerBottom = isLandscape ? H - 82 : H - 166;
-    const bannerY = bannerBottom - bannerH;
-    const bannerX = (W - bannerW) / 2;
+    const bannerW = Math.min(area.width, textWidth + paddingX * 2);
+    const bannerH = fontSize + paddingY * 2 + (lines.length - 1) * lineHeight;
+    const bannerY = area.bottom - bannerH;
+    const bannerX = area.centerX - bannerW / 2;
 
     // Background bar
     ctx.fillStyle = 'rgba(10, 12, 16, 0.85)';
     ctx.beginPath();
-    ctx.roundRect(bannerX, bannerY, bannerW, bannerH, 6);
+    ctx.roundRect(bannerX, bannerY, bannerW, bannerH, 8);
     ctx.fill();
 
     // Gold top line accent
     ctx.strokeStyle = '#D4AF37';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(bannerX + 15, bannerY);
-    ctx.lineTo(bannerX + bannerW - 15, bannerY);
+    ctx.moveTo(bannerX + 18, bannerY);
+    ctx.lineTo(bannerX + bannerW - 18, bannerY);
     ctx.stroke();
 
     // Text shadow and text
     ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-    ctx.shadowBlur = 8;
+    ctx.shadowBlur = 10;
     ctx.fillStyle = '#FFFFFF';
     lines.forEach((l, i) => {
-      ctx.fillText(l, W / 2, bannerY + 20 + fontSize * 0.85 + i * lineHeight);
+      ctx.fillText(l, area.centerX, bannerY + paddingY + fontSize * 0.85 + i * lineHeight);
     });
 
-    // If English is selected and different from Japanese, optionally show small Japanese subtitle above
+    // If English is selected and different from Japanese, show the Japanese smaller above it
     if (lang !== 'ja' && sub.text.ja && sub.text.ja !== text) {
-      ctx.shadowBlur = 4;
-      ctx.fillStyle = 'rgba(212, 175, 55, 0.85)';
-      const jaSize = Math.round(fontSize * 0.55);
+      ctx.shadowBlur = 6;
+      ctx.fillStyle = 'rgba(212, 175, 55, 0.9)';
       this.drawFittedText(
         ctx,
         sub.text.ja,
-        W / 2,
-        bannerY - 12,
-        W - 80,
+        area.centerX,
+        bannerY - 14,
+        area.width,
         `400 {size}px 'Noto Serif JP', serif`,
-        jaSize,
-        14,
+        Math.round(fontSize * 0.55),
+        24,
       );
     }
 
@@ -669,13 +731,12 @@ export class CanvasRenderer {
   }
 
   /**
-   * 3. 参拝のポイント/作法の注釈 (Etiquette Tip Card)
+   * 3. 参拝のポイント/作法の注釈 (Etiquette Tip Card): top right of the safe area (16:9), across its top (9:16)
    */
   private renderEtiquetteTipCard(
     ctx: CanvasRenderingContext2D,
     sub: MultilingualSubtitleItem,
-    W: number,
-    H: number,
+    area: SafeRect,
     isLandscape: boolean,
     lang: SupportedLanguage,
   ) {
@@ -684,60 +745,78 @@ export class CanvasRenderer {
     const title = sub.etiquetteTip?.title[lang] || sub.etiquetteTip?.title.ja || '参拝作法・作法心得';
     const detail = sub.etiquetteTip?.detail[lang] || sub.text[lang] || sub.text.ja;
 
-    const cardW = isLandscape ? 520 : W - 80;
-    const x = isLandscape ? W - cardW - 70 : 40;
-    const y = isLandscape ? 80 : 130;
+    const cardW = isLandscape ? 760 : area.width;
+    const x = isLandscape ? area.right - cardW : area.left;
+    const y = area.top;
+    const pad = isLandscape ? 24 : 28;
 
     // Detail text wraps (up to 3 lines) and the card grows to fit it
-    const detailSize = isLandscape ? 22 : 20;
+    const detailSize = isLandscape ? 36 : 44;
     const detailFont = `600 ${detailSize}px 'Shippori Mincho', serif`;
     ctx.font = detailFont;
-    const detailLines = this.wrapText(ctx, detail, cardW - 48, 3);
+    const detailLines = this.wrapText(ctx, detail, cardW - pad * 2 - 8, 3);
     const lineHeight = Math.round(detailSize * 1.45);
-    const cardH = Math.max(isLandscape ? 140 : 150, 84 + (detailLines.length - 1) * lineHeight + 34);
+    const badgeSize = isLandscape ? 28 : 32;
+    const badgeH = Math.round(badgeSize * 1.8);
+    const firstBaseline = y + pad + badgeH + pad + Math.round(detailSize * 0.85);
+    const cardH =
+      firstBaseline - y + Math.max(0, detailLines.length - 1) * lineHeight + Math.round(detailSize * 0.3) + pad;
 
     // Vermilion and Gold shrine scroll banner
     ctx.fillStyle = 'rgba(18, 14, 12, 0.92)';
     ctx.beginPath();
-    ctx.roundRect(x, y, cardW, cardH, 8);
+    ctx.roundRect(x, y, cardW, cardH, 10);
     ctx.fill();
 
     ctx.strokeStyle = '#C84B31'; // Vermilion border
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 3;
     ctx.stroke();
 
     // Header badge sized to its title
     const badgeFont = `bold {size}px 'Noto Serif JP', serif`;
     const badgeText = '⛩️ ' + title;
-    ctx.font = badgeFont.replace('{size}', '16');
-    const badgeW = Math.min(cardW - 40, Math.max(isLandscape ? 160 : 180, ctx.measureText(badgeText).width + 28));
+    ctx.font = badgeFont.replace('{size}', String(badgeSize));
+    const badgeW = Math.min(
+      cardW - pad * 2,
+      Math.max(isLandscape ? 240 : 280, ctx.measureText(badgeText).width + badgeSize * 1.2),
+    );
     ctx.fillStyle = '#C84B31';
     ctx.beginPath();
-    ctx.roundRect(x + 20, y + 16, badgeW, 32, 4);
+    ctx.roundRect(x + pad, y + pad, badgeW, badgeH, 6);
     ctx.fill();
 
     ctx.fillStyle = '#FFFFFF';
     ctx.textAlign = 'center';
-    this.drawFittedText(ctx, badgeText, x + 20 + badgeW / 2, y + 38, badgeW - 16, badgeFont, 16, 12);
+    this.drawFittedText(
+      ctx,
+      badgeText,
+      x + pad + badgeW / 2,
+      y + pad + badgeH / 2 + Math.round(badgeSize * 0.36),
+      badgeW - 20,
+      badgeFont,
+      badgeSize,
+      Math.round(badgeSize * 0.75),
+    );
 
     // Detail text
     ctx.fillStyle = '#F7F6F2';
     ctx.font = detailFont;
     ctx.textAlign = 'left';
-    detailLines.forEach((l, i) => ctx.fillText(l, x + 24, y + 84 + i * lineHeight));
+    detailLines.forEach((l, i) => ctx.fillText(l, x + pad + 4, firstBaseline + i * lineHeight));
 
     ctx.restore();
   }
 
   /**
-   * 4. アクセス案内カード (simple pin map or uploaded map image + shrine directions)
+   * 4. アクセス案内カード (simple pin map or uploaded map image + shrine directions).
+   * 16:9: map on the left, directions on the right. 9:16: the card fills the safe area, with the
+   * directions under the map, which takes whatever room they leave.
    */
   private renderAccessCard(
     ctx: CanvasRenderingContext2D,
     card: AccessCardItem,
     currentTime: number,
-    W: number,
-    H: number,
+    area: SafeRect,
     isLandscape: boolean,
     lang: SupportedLanguage,
   ) {
@@ -753,19 +832,19 @@ export class CanvasRenderer {
 
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
 
-    const cardW = isLandscape ? 1200 : W - 80;
-    const cardH = isLandscape ? 680 : 1100;
-    const cardX = (W - cardW) / 2;
-    const cardY = (H - cardH) / 2;
+    const cardW = isLandscape ? 1600 : area.width;
+    const cardH = isLandscape ? 880 : area.height;
+    const cardX = isLandscape ? area.centerX - cardW / 2 : area.left;
+    const cardY = isLandscape ? area.centerY - cardH / 2 : area.top;
 
     // Card background
     ctx.fillStyle = 'rgba(10, 13, 17, 0.95)';
     ctx.beginPath();
-    ctx.roundRect(cardX, cardY, cardW, cardH, 16);
+    ctx.roundRect(cardX, cardY, cardW, cardH, 18);
     ctx.fill();
 
     ctx.strokeStyle = '#D4AF37';
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.5;
     ctx.stroke();
 
     // Title
@@ -776,49 +855,15 @@ export class CanvasRenderer {
     this.drawFittedText(
       ctx,
       heading,
-      W / 2,
-      cardY + 65,
-      cardW - 60,
+      cardX + cardW / 2,
+      cardY + (isLandscape ? 84 : 76),
+      cardW - 80,
       `bold {size}px 'Shippori Mincho', serif`,
-      isLandscape ? 40 : 36,
-      24,
+      isLandscape ? 56 : 46,
+      isLandscape ? 36 : 30,
     );
 
-    // Map container dimension
-    const mapW = isLandscape ? 560 : cardW - 60;
-    const mapH = isLandscape ? 440 : 420;
-    const mapX = isLandscape ? cardX + 50 : cardX + 30;
-    const mapY = cardY + 110;
-
-    // Draw Map (uploaded map image, cropped to fill the frame without stretching, or the stylized map)
-    const mapImg =
-      card.mapMode === 'custom_image' && card.customMapDataUrl ? this.getLoadedImage(card.customMapDataUrl) : null;
-    if (mapImg) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(mapX, mapY, mapW, mapH);
-      ctx.clip();
-      ctx.translate(mapX, mapY);
-      this.drawCover(ctx, mapImg, mapImg.naturalWidth, mapImg.naturalHeight, mapW, mapH);
-      ctx.restore();
-
-      // Credit for the uploaded map (e.g. © OpenStreetMap contributors)
-      if (card.attribution) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-        ctx.font = `12px sans-serif`;
-        ctx.textAlign = 'right';
-        ctx.fillText(card.attribution, mapX + mapW - 10, mapY + mapH - 10);
-      }
-    } else {
-      // Simple decorative map with a pin at the coordinates (no map data, so no map credit)
-      this.renderStylizedMapProxy(ctx, mapX, mapY, mapW, mapH, card.latLng);
-    }
-
-    // Access Information details
-    const infoX = isLandscape ? cardX + 650 : cardX + 30;
-    let infoY = isLandscape ? cardY + 140 : mapY + mapH + 60;
-    const lineSpacing = isLandscape ? 68 : 80; // room for a value that wraps onto a second line
-
+    // Directions, wrapped first: in 9:16 the map gets the room they leave
     const items = [
       { label: lang === 'ja' ? '【所在地】' : '【Address】', val: card.address[lang] || card.address.ja },
       {
@@ -828,25 +873,76 @@ export class CanvasRenderer {
       { label: lang === 'ja' ? '【駐車場】' : '【Parking】', val: card.parking[lang] || card.parking.ja },
       { label: lang === 'ja' ? '【参拝時間】' : '【Hours】', val: card.visitingHours[lang] || card.visitingHours.ja },
     ];
+    const pad = isLandscape ? 56 : 32;
+    const mapW = isLandscape ? 760 : cardW - pad * 2;
+    const infoX = isLandscape ? cardX + pad + mapW + pad : cardX + pad;
+    const infoW = cardX + cardW - pad - infoX;
+    const labelSize = 30;
+    const valueSize = isLandscape ? 36 : 38;
+    const labelFont = `600 ${labelSize}px 'Noto Serif JP', serif`;
+    const valueFont = `500 ${valueSize}px 'Shippori Mincho', serif`;
+    ctx.font = valueFont;
+    const rows = items.map((item) => ({ label: item.label, lines: this.wrapText(ctx, item.val || '-', infoW, 2) }));
+    const labelToValue = valueSize + 14;
+    const valueLineHeight = Math.round(valueSize * 1.3);
+    const rowSpacing = isLandscape ? 64 : 60;
+    // From the first label's baseline to the last value's baseline
+    const infoSpan = rows.reduce(
+      (h, row, i) =>
+        h + labelToValue + (row.lines.length - 1) * valueLineHeight + (i < rows.length - 1 ? rowSpacing : 0),
+      0,
+    );
+    const labelAscent = Math.round(labelSize * 0.88);
+    const valueDescent = Math.round(valueSize * 0.25);
 
+    // Map container dimension
+    const mapX = cardX + pad;
+    const mapY = cardY + (isLandscape ? 128 : 108);
+    const mapH = isLandscape ? 700 : cardY + cardH - pad - valueDescent - infoSpan - labelAscent - 40 - mapY;
+
+    // Draw Map (uploaded map image, cropped to fill the frame without stretching, or the stylized map)
+    if (mapH >= 100) {
+      const mapImg =
+        card.mapMode === 'custom_image' && card.customMapDataUrl ? this.getLoadedImage(card.customMapDataUrl) : null;
+      if (mapImg) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(mapX, mapY, mapW, mapH);
+        ctx.clip();
+        ctx.translate(mapX, mapY);
+        this.drawCover(ctx, mapImg, mapImg.naturalWidth, mapImg.naturalHeight, mapW, mapH);
+        ctx.restore();
+
+        // Credit for the uploaded map (e.g. © OpenStreetMap contributors)
+        if (card.attribution) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+          ctx.font = `20px sans-serif`;
+          ctx.textAlign = 'right';
+          ctx.fillText(card.attribution, mapX + mapW - 12, mapY + mapH - 12);
+        }
+      } else {
+        // Simple decorative map with a pin at the coordinates (no map data, so no map credit)
+        this.renderStylizedMapProxy(ctx, mapX, mapY, mapW, mapH, card.latLng);
+      }
+    }
+
+    // Access Information details: each label with its value under it
+    let baseline = isLandscape
+      ? mapY + (mapH - (labelAscent + infoSpan + valueDescent)) / 2 + labelAscent // centred beside the map
+      : mapY + Math.max(0, mapH) + 40 + labelAscent;
     ctx.textAlign = 'left';
-    const labelFont = `600 20px 'Noto Serif JP', serif`;
-    const valueFont = `500 22px 'Shippori Mincho', serif`;
-    ctx.font = labelFont;
-    const valueX = infoX + Math.max(...items.map((item) => ctx.measureText(item.label).width)) + 16;
-    const valueMaxW = cardX + cardW - 40 - valueX;
-    for (const item of items) {
+    rows.forEach((row, i) => {
       ctx.fillStyle = '#D4AF37';
       ctx.font = labelFont;
-      ctx.fillText(item.label, infoX, infoY);
+      ctx.fillText(row.label, infoX, baseline);
 
       // Long addresses wrap onto a second line
       ctx.fillStyle = '#F7F6F2';
       ctx.font = valueFont;
-      this.wrapText(ctx, item.val || '-', valueMaxW, 2).forEach((l, i) => ctx.fillText(l, valueX, infoY + i * 28));
-
-      infoY += lineSpacing;
-    }
+      baseline += labelToValue;
+      row.lines.forEach((l, j) => ctx.fillText(l, infoX, baseline + j * valueLineHeight));
+      baseline += (row.lines.length - 1) * valueLineHeight + (i < rows.length - 1 ? rowSpacing : 0);
+    });
 
     ctx.restore();
   }
@@ -862,6 +958,8 @@ export class CanvasRenderer {
     h: number,
     latLng: { lat: number; lng: number },
   ) {
+    const s = 1.6; // drawn larger than the map's 1:1 design, so the pin and coordinates read on a phone
+
     // Stylized cartographic background
     ctx.fillStyle = '#1c242c';
     ctx.fillRect(x, y, w, h);
@@ -869,13 +967,13 @@ export class CanvasRenderer {
     // Map contour grid
     ctx.strokeStyle = 'rgba(212, 175, 55, 0.12)';
     ctx.lineWidth = 1;
-    for (let gx = x; gx < x + w; gx += 40) {
+    for (let gx = x; gx < x + w; gx += 40 * s) {
       ctx.beginPath();
       ctx.moveTo(gx, y);
       ctx.lineTo(gx, y + h);
       ctx.stroke();
     }
-    for (let gy = y; gy < y + h; gy += 40) {
+    for (let gy = y; gy < y + h; gy += 40 * s) {
       ctx.beginPath();
       ctx.moveTo(x, gy);
       ctx.lineTo(x + w, gy);
@@ -884,7 +982,7 @@ export class CanvasRenderer {
 
     // Stylized river/path curve
     ctx.strokeStyle = 'rgba(70, 130, 180, 0.4)';
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 6 * s;
     ctx.beginPath();
     ctx.moveTo(x, y + h * 0.7);
     ctx.bezierCurveTo(x + w * 0.3, y + h * 0.8, x + w * 0.6, y + h * 0.2, x + w, y + h * 0.4);
@@ -892,37 +990,37 @@ export class CanvasRenderer {
 
     // Map Pin
     const pinX = x + w / 2;
-    const pinY = y + h / 2 - 10;
+    const pinY = y + h / 2 - 10 * s;
 
     // Pin pulse ring
     ctx.strokeStyle = 'rgba(200, 75, 49, 0.5)';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2 * s;
     ctx.beginPath();
-    ctx.arc(pinX, pinY, 24, 0, Math.PI * 2);
+    ctx.arc(pinX, pinY, 24 * s, 0, Math.PI * 2);
     ctx.stroke();
 
     // Pin body
     ctx.fillStyle = '#C84B31';
     ctx.beginPath();
-    ctx.arc(pinX, pinY - 14, 14, 0, Math.PI * 2);
+    ctx.arc(pinX, pinY - 14 * s, 14 * s, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.moveTo(pinX - 14, pinY - 14);
-    ctx.lineTo(pinX, pinY + 8);
-    ctx.lineTo(pinX + 14, pinY - 14);
+    ctx.moveTo(pinX - 14 * s, pinY - 14 * s);
+    ctx.lineTo(pinX, pinY + 8 * s);
+    ctx.lineTo(pinX + 14 * s, pinY - 14 * s);
     ctx.fill();
 
     // Pin inner torii icon
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '14px serif';
+    ctx.font = `${Math.round(14 * s)}px serif`;
     ctx.textAlign = 'center';
-    ctx.fillText('⛩️', pinX, pinY - 10);
+    ctx.fillText('⛩️', pinX, pinY - 10 * s);
 
     // Coordinate tag
-    ctx.fillStyle = 'rgba(247, 246, 242, 0.8)';
-    ctx.font = '13px monospace';
+    ctx.fillStyle = 'rgba(247, 246, 242, 0.85)';
+    ctx.font = `${Math.round(13 * s)}px monospace`;
     ctx.textAlign = 'center';
-    ctx.fillText(`${latLng.lat.toFixed(4)}°N, ${latLng.lng.toFixed(4)}°E`, pinX, pinY + 36);
+    ctx.fillText(`${latLng.lat.toFixed(4)}°N, ${latLng.lng.toFixed(4)}°E`, pinX, pinY + 36 * s);
   }
 
   /**
@@ -934,52 +1032,19 @@ export class CanvasRenderer {
     currentTime: number,
     W: number,
     H: number,
+    area: SafeRect,
     lang: SupportedLanguage,
   ) {
-    const dur = project.branding.opDuration;
-    const alpha = Math.sin((currentTime / dur) * Math.PI); // Smooth fade in and fade out
-
-    ctx.save();
-    ctx.fillStyle = '#090B0E';
-    ctx.fillRect(0, 0, W, H);
-
-    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-
-    // Torii icon
-    ctx.fillStyle = '#D4AF37';
-    ctx.font = `${W > H ? 80 : 100}px serif`;
-    ctx.textAlign = 'center';
-    ctx.fillText('⛩️', W / 2, H / 2 - 60);
-
-    // Channel Name / Series Title
-    const title = project.branding.opTitle[lang] || project.branding.opTitle.ja;
-    ctx.fillStyle = '#F7F6F2';
-    this.drawFittedText(
-      ctx,
-      title,
-      W / 2,
-      H / 2 + 30,
-      W - 160,
-      `bold {size}px 'Shippori Mincho', serif`,
-      W > H ? 46 : 42,
-      26,
-    );
-
-    // Subtitle
-    const sub = project.branding.opSubtitle[lang] || project.branding.opSubtitle.ja;
-    ctx.fillStyle = '#D4AF37';
-    this.drawFittedText(
-      ctx,
-      sub,
-      W / 2,
-      H / 2 + 84,
-      W - 160,
-      `500 {size}px 'Noto Serif JP', serif`,
-      W > H ? 24 : 22,
-      16,
-    );
-
-    ctx.restore();
+    const { opDuration, opTitle, opSubtitle } = project.branding;
+    const isLandscape = W > H;
+    this.renderTitleCard(ctx, W, H, area, Math.sin((currentTime / opDuration) * Math.PI), {
+      iconSize: isLandscape ? 110 : 120,
+      title: opTitle[lang] || opTitle.ja,
+      titleSize: isLandscape ? 84 : 72,
+      subtitle: opSubtitle[lang] || opSubtitle.ja,
+      subtitleSize: isLandscape ? 42 : 40,
+      subtitleColor: '#D4AF37',
+    });
   }
 
   /**
@@ -991,47 +1056,88 @@ export class CanvasRenderer {
     elapsed: number,
     W: number,
     H: number,
+    area: SafeRect,
     lang: SupportedLanguage,
   ) {
-    const dur = project.branding.edDuration;
-    const alpha = Math.min(1, Math.sin((elapsed / dur) * Math.PI));
+    const { edDuration, edTitle, edSubtitle } = project.branding;
+    const isLandscape = W > H;
+    this.renderTitleCard(ctx, W, H, area, Math.sin((elapsed / edDuration) * Math.PI), {
+      iconSize: isLandscape ? 100 : 110,
+      title: edTitle[lang] || edTitle.ja,
+      titleSize: isLandscape ? 64 : 56,
+      subtitle: edSubtitle[lang] || edSubtitle.ja,
+      subtitleSize: isLandscape ? 40 : 36,
+      subtitleColor: 'rgba(247, 246, 242, 0.75)',
+    });
+  }
 
+  /**
+   * Opening / ending card: the torii, a title and a subtitle on black, centred in the safe area.
+   * Long titles wrap onto a second line instead of shrinking, so they stay large on a phone.
+   */
+  private renderTitleCard(
+    ctx: CanvasRenderingContext2D,
+    W: number,
+    H: number,
+    area: SafeRect,
+    alpha: number,
+    card: {
+      iconSize: number;
+      title: string;
+      titleSize: number;
+      subtitle: string;
+      subtitleSize: number;
+      subtitleColor: string;
+    },
+  ) {
     ctx.save();
     ctx.fillStyle = '#090B0E';
     ctx.fillRect(0, 0, W, H);
-
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-
-    ctx.fillStyle = '#D4AF37';
-    ctx.font = '70px serif';
     ctx.textAlign = 'center';
-    ctx.fillText('⛩️', W / 2, H / 2 - 90);
 
-    const title = project.branding.edTitle[lang] || project.branding.edTitle.ja;
-    ctx.fillStyle = '#F7F6F2';
-    this.drawFittedText(
-      ctx,
-      title,
-      W / 2,
-      H / 2 - 10,
-      W - 160,
-      `bold {size}px 'Shippori Mincho', serif`,
-      W > H ? 38 : 34,
-      22,
-    );
+    const maxW = area.width - (W > H ? 120 : 40);
+    const titleFont = `bold ${card.titleSize}px 'Shippori Mincho', serif`;
+    ctx.font = titleFont;
+    const titleLines = card.title ? this.wrapText(ctx, card.title, maxW, 2) : [];
+    const subtitleFont = `500 ${card.subtitleSize}px 'Noto Serif JP', serif`;
+    ctx.font = subtitleFont;
+    const subtitleLines = card.subtitle ? this.wrapText(ctx, card.subtitle, maxW, 2) : [];
 
-    const sub = project.branding.edSubtitle[lang] || project.branding.edSubtitle.ja;
-    ctx.fillStyle = 'rgba(247, 246, 242, 0.7)';
-    this.drawFittedText(
-      ctx,
-      sub,
-      W / 2,
-      H / 2 + 50,
-      W - 160,
-      `500 {size}px 'Noto Serif JP', serif`,
-      W > H ? 22 : 20,
-      15,
-    );
+    const titleLineHeight = Math.round(card.titleSize * 1.3);
+    const subtitleLineHeight = Math.round(card.subtitleSize * 1.4);
+    const titleGap = Math.round(card.titleSize * 0.45);
+    const subtitleGap = Math.round(card.subtitleSize * 0.6);
+    const height =
+      card.iconSize +
+      (titleLines.length > 0 ? titleGap + titleLines.length * titleLineHeight : 0) +
+      (subtitleLines.length > 0 ? subtitleGap + subtitleLines.length * subtitleLineHeight : 0);
+    let top = area.centerY - height / 2;
+
+    // Torii icon
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = `${card.iconSize}px serif`;
+    ctx.fillText('⛩️', area.centerX, top + card.iconSize * 0.85);
+    top += card.iconSize;
+
+    // Title (channel name / series title, or the closing words)
+    if (titleLines.length > 0) {
+      top += titleGap;
+      ctx.fillStyle = '#F7F6F2';
+      ctx.font = titleFont;
+      titleLines.forEach((l, i) => ctx.fillText(l, area.centerX, top + i * titleLineHeight + card.titleSize));
+      top += titleLines.length * titleLineHeight;
+    }
+
+    // Subtitle
+    if (subtitleLines.length > 0) {
+      top += subtitleGap;
+      ctx.fillStyle = card.subtitleColor;
+      ctx.font = subtitleFont;
+      subtitleLines.forEach((l, i) =>
+        ctx.fillText(l, area.centerX, top + i * subtitleLineHeight + Math.round(card.subtitleSize * 1.05)),
+      );
+    }
 
     ctx.restore();
   }

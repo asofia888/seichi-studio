@@ -9,6 +9,8 @@ import {
   resizeItem,
   rippleDeleteClip,
   setClipSpeed,
+  setEndingDuration,
+  setOpeningDuration,
   splitItemAtTime,
 } from './timelineEdit';
 import { shrinePresets } from './sampleData';
@@ -293,5 +295,71 @@ describe('nudgeItem / resizeItem (moving and resizing with the keyboard)', () =>
   it('is null for an item that does not exist', () => {
     expect(nudgeItem(project, 'clip', 'nobody', 1)).toBeNull();
     expect(resizeItem(project, 'audio', 'nobody', 1)).toBeNull();
+  });
+});
+
+describe('setOpeningDuration / setEndingDuration', () => {
+  // OP 3 s: a photo right after it, a telop and narration over it, BGM from the start, chapters at 0:00 and 0:03
+  const photo: VideoClipItem = { ...clip, id: 'photo', type: 'image', startTime: 3, duration: 8 };
+  const bgm: AudioTrackItem = { ...narration, id: 'bgm', type: 'bgm', startTime: 0, duration: 14 };
+  const withOpening = makeProject({
+    duration: 14,
+    videoClips: [photo],
+    subtitles: [{ ...subtitle, startTime: 3 }],
+    audioTracks: [{ ...narration, startTime: 5, duration: 4 }, bgm],
+    chapters: [
+      { id: 'c0', timeSec: 0, title: { ja: 'はじめに', en: '' } },
+      { id: 'c1', timeSec: 3, title: { ja: '参道', en: '' } },
+    ],
+  });
+
+  it('moves what followed the opening with its new end', () => {
+    const shorter = setOpeningDuration(withOpening, 1);
+    expect(shorter.branding.opDuration).toBe(1);
+    expect(shorter.videoClips[0].startTime).toBe(1);
+    expect(shorter.subtitles[0].startTime).toBe(1);
+    expect(shorter.audioTracks.map((t) => t.startTime)).toEqual([3, 0]);
+    expect(shorter.chapters.map((c) => c.timeSec)).toEqual([0, 1]);
+    // The video is 2 s shorter, and the BGM that ran to its end still does
+    const fitted = fitDurationToContent(shorter, withOpening.duration);
+    expect(fitted.duration).toBe(12);
+    expect(fitted.audioTracks[1].duration).toBe(12);
+  });
+
+  it('removing the opening starts the video with its first picture', () => {
+    const none = setOpeningDuration(withOpening, 0);
+    expect(none.branding.opDuration).toBe(0);
+    expect(none.videoClips[0].startTime).toBe(0);
+    expect(none.chapters.map((c) => c.timeSec)).toEqual([0, 0]);
+  });
+
+  it('adding an opening moves everything back, except the BGM from the start and the 0:00 chapter', () => {
+    const none = makeProject({
+      branding: { ...withOpening.branding, opDuration: 0 },
+      videoClips: [{ ...photo, startTime: 0 }],
+      subtitles: [{ ...subtitle, startTime: 0 }],
+      audioTracks: [bgm, { ...narration, startTime: 0 }],
+      chapters: [{ id: 'c0', timeSec: 0, title: { ja: 'はじめに', en: '' } }],
+    });
+    const added = setOpeningDuration(none, 3);
+    expect(added.videoClips[0].startTime).toBe(3);
+    expect(added.subtitles[0].startTime).toBe(3);
+    expect(added.audioTracks.map((t) => [t.id, t.startTime])).toEqual([
+      ['bgm', 0],
+      ['audio1', 3],
+    ]);
+    expect(added.chapters[0].timeSec).toBe(0);
+  });
+
+  it('keeps the length within what the editor offers', () => {
+    expect(setOpeningDuration(withOpening, -2).branding.opDuration).toBe(0);
+    expect(setOpeningDuration(withOpening, 99).branding.opDuration).toBe(30);
+    expect(setEndingDuration(withOpening, 99).branding.edDuration).toBe(30);
+  });
+
+  it('a longer ending makes the video longer by the difference', () => {
+    const longer = setEndingDuration(withOpening, 10); // was 3 s
+    expect(longer.branding.edDuration).toBe(10);
+    expect(fitDurationToContent(longer, withOpening.duration).duration).toBe(3 + 8 + 10);
   });
 });

@@ -284,6 +284,48 @@ export function shiftTimelineFrom(project: ProjectData, time: number, delta: num
   };
 }
 
+/** The longest opening / ending card the editor offers (seconds) */
+export const MAX_TITLE_CARD_SEC = 30;
+
+/**
+ * Change how long the opening card shows (0 removes it). Everything that came after the old
+ * opening moves with its end, so the first picture still follows the card: nothing is hidden
+ * under a longer card, and a shorter one leaves no black stretch. BGM and ambience laid from the
+ * very start, and the 0:00 chapter YouTube requires, stay at the start.
+ */
+export function setOpeningDuration(project: ProjectData, seconds: number): ProjectData {
+  const old = Math.max(0, project.branding.opDuration);
+  const opDuration = round(Math.max(0, Math.min(MAX_TITLE_CARD_SEC, seconds)));
+  const withCard: ProjectData = {
+    ...project,
+    branding: { ...project.branding, opDuration },
+    updatedAt: new Date().toISOString(),
+  };
+  const shifted = shiftTimelineFrom(withCard, old, opDuration - old);
+  if (old > SAME_TIME_SEC || shifted === withCard) return shifted;
+  const atStart = (t: number) => t < SAME_TIME_SEC;
+  return {
+    ...shifted,
+    audioTracks: shifted.audioTracks.map((track, i) => {
+      const before = withCard.audioTracks[i];
+      return isBedTrack(before) && atStart(before.startTime) ? before : track;
+    }),
+    chapters: shifted.chapters.map((chapter, i) => {
+      const before = withCard.chapters[i];
+      return atStart(before.timeSec) ? before : chapter;
+    }),
+  };
+}
+
+/**
+ * Change how long the ending card shows (0 removes it). It follows the last picture, so the
+ * video gets longer or shorter by the difference (see fitDurationToContent).
+ */
+export function setEndingDuration(project: ProjectData, seconds: number): ProjectData {
+  const edDuration = round(Math.max(0, Math.min(MAX_TITLE_CARD_SEC, seconds)));
+  return { ...project, branding: { ...project.branding, edDuration }, updatedAt: new Date().toISOString() };
+}
+
 /**
  * Delete a clip. On the main track everything after it moves up to close the gap (a ripple
  * delete), so the video never shows an empty stretch; telops and sounds after it move along.

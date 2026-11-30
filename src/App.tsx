@@ -470,6 +470,12 @@ export default function App() {
     document.getElementById(`tab-${SIDEBAR_TABS[next].id}`)?.focus();
   };
 
+  // The OP / ED blocks on the timeline open their settings, at the end of the telop tab
+  const handleEditTitleCards = () => {
+    setActiveTab('telop');
+    requestAnimationFrame(() => document.getElementById('title-cards')?.scrollIntoView({ block: 'start' }));
+  };
+
   const handleSelectTrackItem = (type: string, id: string) => {
     if (type === 'clip') {
       selectItem('clip', id);
@@ -603,6 +609,7 @@ export default function App() {
       {/* Bottom: Multi-Track Timeline */}
       <Timeline
         onSplitAtPlayhead={handleSplitAtPlayhead}
+        onEditTitleCards={handleEditTitleCards}
         project={project}
         onUpdateProject={handleUpdateProject}
         onSeek={setPlayhead}

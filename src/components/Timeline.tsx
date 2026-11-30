@@ -37,6 +37,8 @@ interface TimelineProps {
   onDeleteSubtitle: (id: string) => void;
   onDeleteAudio?: (id: string) => void;
   onSplitAtPlayhead?: () => void;
+  /** Open the settings of the opening and ending cards */
+  onEditTitleCards?: () => void;
 }
 
 type DragMode = 'move' | 'trim-start' | 'trim-end';
@@ -78,6 +80,7 @@ export const Timeline: React.FC<TimelineProps> = ({
   onDeleteSubtitle,
   onDeleteAudio,
   onSplitAtPlayhead,
+  onEditTitleCards,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const scrollWrapperRef = useRef<HTMLDivElement | null>(null);
@@ -729,15 +732,19 @@ export const Timeline: React.FC<TimelineProps> = ({
             <div className="h-11 border-b border-[#161c27] relative px-1 flex items-center">
               {/* Opening Tag */}
               {project.branding.opDuration > 0 && (
-                <div
-                  className="absolute h-9 bg-amber-950/70 border border-amber-600/70 rounded px-1.5 flex items-center text-[11px] text-amber-200 overflow-hidden select-none"
+                <button
+                  type="button"
+                  onClick={onEditTitleCards}
+                  aria-label={`オープニング ${project.branding.opDuration}秒間（クリックで設定を開く）`}
+                  title="オープニングの長さと文字を変える"
+                  className="absolute h-9 bg-amber-950/70 border border-amber-600/70 rounded px-1.5 flex items-center text-[11px] text-amber-200 overflow-hidden select-none whitespace-nowrap cursor-pointer hover:brightness-125"
                   style={{
                     left: '0%',
                     width: `${getWidthPercent(project.branding.opDuration)}%`,
                   }}
                 >
                   ⛩️ OP
-                </div>
+                </button>
               )}
 
               {/* Subtitles */}
@@ -828,15 +835,19 @@ export const Timeline: React.FC<TimelineProps> = ({
 
               {/* Ending Tag */}
               {project.branding.edDuration > 0 && (
-                <div
-                  className="absolute h-9 bg-amber-950/70 border border-amber-600/70 rounded px-1.5 flex items-center text-[11px] text-amber-200 overflow-hidden select-none"
+                <button
+                  type="button"
+                  onClick={onEditTitleCards}
+                  aria-label={`エンディング ${project.branding.edDuration}秒間（クリックで設定を開く）`}
+                  title="エンディングの長さと文字を変える"
+                  className="absolute h-9 bg-amber-950/70 border border-amber-600/70 rounded px-1.5 flex items-center text-[11px] text-amber-200 overflow-hidden select-none whitespace-nowrap cursor-pointer hover:brightness-125"
                   style={{
                     left: `${getPositionPercent(project.duration - project.branding.edDuration)}%`,
                     width: `${getWidthPercent(project.branding.edDuration)}%`,
                   }}
                 >
                   ⛩️ ED
-                </div>
+                </button>
               )}
             </div>
 

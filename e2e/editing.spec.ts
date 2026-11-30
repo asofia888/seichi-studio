@@ -324,3 +324,58 @@ test('周辺減光は弱めたり切ったりでき、元に戻せる', async ({
   await undoButton(page).click();
   await expect.poll(edgeRed, { message: '元に戻すと端がまた暗くなる' }).toBeLessThan(100);
 });
+
+test('オープニング・エンディングの長さと文字を変えると、後ろが一緒に動き、保存される', async ({ page }) => {
+  await openApp(page);
+  // The OP block on the timeline opens the settings at the end of the telop tab
+  await timeline(page)
+    .getByRole('button', { name: /^オープニング 3秒間/ })
+    .click();
+  await expect(page.getByRole('tab', { name: 'テロップ' })).toHaveAttribute('aria-selected', 'true');
+  const opening = page.getByLabel('オープニング', { exact: true });
+  await expect(opening).toBeInViewport();
+
+  await opening.selectOption('0');
+  await expectSaved(
+    page,
+    (p) =>
+      p.branding.opDuration === 0 &&
+      p.videoClips.find((c) => c.name === FIRST_CLIP)?.startTime === 0 &&
+      p.duration === 42,
+    'オープニングをなしにすると、最初の写真が 0 秒から始まり、動画が 3 秒短くなる',
+  );
+  await expect(timeline(page).getByRole('button', { name: /^オープニング/ })).toHaveCount(0);
+
+  // Under 5 s, YouTube's end screen cannot be added: one click makes the ending 10 s
+  const warning = page.getByRole('status').filter({ hasText: '終了画面' });
+  await expect(warning).toBeVisible();
+  await warning.getByRole('button', { name: '10 秒にする' }).click();
+  await expect(page.getByLabel('エンディング', { exact: true })).toHaveValue('10');
+  await expect(warning).toHaveCount(0);
+  await expectSaved(
+    page,
+    (p) => p.branding.edDuration === 10 && p.duration === 48,
+    'エンディングが 10 秒になり、動画もその分長くなる',
+  );
+
+  await page.getByLabel('エンディングのメッセージ（日本語）').fill('ご覧いただきありがとうございました');
+  await expectSaved(
+    page,
+    (p) => p.branding.edTitle.ja === 'ご覧いただきありがとうございました',
+    'エンディングの文字が保存される',
+  );
+});
+
+test('ショートでは安全範囲の点線が最初から出て、ボタンで消せる（横では最初は出ない）', async ({ page }) => {
+  await openApp(page);
+  const toggle = page.getByRole('button', { name: '安全範囲', exact: true });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByText('テロップの安全範囲')).toHaveCount(0);
+
+  await page.getByTitle(/アスペクト比切替/).click();
+  const guide = page.getByText('ショートの安全範囲');
+  await expect(guide).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await toggle.click();
+  await expect(guide).toHaveCount(0);
+});
