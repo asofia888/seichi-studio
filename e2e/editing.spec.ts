@@ -272,42 +272,95 @@ test('縦 9:16 に切り替えると、書き出しサイズも縦になる', as
 
 test('最後の写真を消すと動画が短くなり、BGM も合わせて短くなる（元に戻すと戻る）', async ({ page }) => {
   await startEmptyProject(page, '総尺テスト');
-  await addPhotos(page, [RED_PHOTO, BLUE_PHOTO]); // 3-11 s and 11-19 s, no ending card
+  await addPhotos(page, [RED_PHOTO, BLUE_PHOTO]); // 0-8 s and 8-16 s, no ending card
   await openTab(page, '音声');
   const choosing = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: /手持ちのBGM音源/ }).click();
   await (await choosing).setFiles({ name: '雅楽.wav', mimeType: 'audio/wav', buffer: makeWav(440, 30, 0.5) });
-  await expectSaved(page, (p) => p.duration === 19 && p.audioTracks[0]?.duration === 19, 'BGM は動画の終わりまで');
+  await expectSaved(page, (p) => p.duration === 16 && p.audioTracks[0]?.duration === 16, 'BGM は動画の終わりまで');
 
   await timeline(page).getByTitle('青い空', { exact: true }).click();
   await pressShortcut(page, 'End');
   await pressShortcut(page, 'Delete');
   await expectSaved(
     page,
-    (p) => p.duration === 11 && p.audioTracks[0].duration === 11,
+    (p) => p.duration === 8 && p.audioTracks[0].duration === 8,
     '動画と BGM が、残った写真の終わりまで短くなる',
   );
-  await expect(playheadTime(page)).toHaveText('00:11.0'); // the playhead stays inside the video
+  await expect(playheadTime(page)).toHaveText('00:08.0'); // the playhead stays inside the video
 
   await undoButton(page).click();
-  await expectSaved(page, (p) => p.duration === 19 && p.audioTracks[0].duration === 19, '元に戻すと長さも戻る');
+  await expectSaved(page, (p) => p.duration === 16 && p.audioTracks[0].duration === 16, '元に戻すと長さも戻る');
 });
 
 test('写真・動画のない部分は、プレビューでそう知らせる（画面に文字は描かない）', async ({ page }) => {
   await startEmptyProject(page, '隙間テスト');
   await expect(page.getByText('「素材」タブから写真・動画を追加してください')).toBeVisible();
 
-  await addPhotos(page, [RED_PHOTO]); // 3-11 s, nothing before it
+  await addPhotos(page, [RED_PHOTO]); // 0-8 s
+  // A telop running on past the photo makes the video longer: 8-12 s has no picture
+  await seek(page, 6);
+  await openTab(page, 'テロップ');
+  await page.getByRole('button', { name: /② 解説テロップ/ }).click(); // 6 s to 12 s
+  await expectSaved(page, (p) => p.duration === 12, 'テロップの終わりまで動画が延びる');
   const notice = page.getByText(/ここには写真・動画がありません/);
-  await seek(page, 1);
+  await seek(page, 10);
   await expect(notice).toBeVisible();
   expect(
-    (await previewPixel(page, 0.5, 0.55)).every((v) => v < 30),
-    'プレビューの絵は黒いまま',
+    (await previewPixel(page, 0.5, 0.4)).every((v) => v < 30),
+    'プレビューの絵は黒いまま（テロップは下に出る）',
   ).toBe(true);
 
-  await seek(page, 6);
+  await seek(page, 4);
   await expect(notice).toHaveCount(0);
+});
+
+test('このブラウザで表示できない写真（iPhone の HEIC）は追加せず、対処法を知らせる', async ({ page }) => {
+  await startEmptyProject(page, 'HEICテスト');
+  await openTab(page, '素材');
+  await page.locator('input[type=file][accept="video/*,image/*,.heic,.heif"]').setInputFiles([
+    // Chromium has no HEIC decoder (these bytes are not a picture at all, which it cannot tell apart)
+    { name: 'IMG_0420.HEIC', mimeType: 'image/heic', buffer: Buffer.from('ftypheic not really a photo') },
+    { name: RED_PHOTO.name, mimeType: 'image/png', buffer: RED_PHOTO.png },
+  ]);
+  await expect(page.getByRole('alert').filter({ hasText: 'IMG_0420.HEIC' })).toContainText('互換性優先');
+  // The photo that can be shown is still added, right after the opening
+  await expect(timeline(page).getByTitle('朱の鳥居', { exact: true })).toBeVisible();
+  await expect(timeline(page).getByTitle('IMG_0420', { exact: true })).toHaveCount(0);
+  await expectSaved(
+    page,
+    (p) => p.videoClips.length === 1 && p.videoClips[0].startTime === p.branding.opDuration,
+    'HEIC は追加されない',
+  );
+});
+
+test('縦長の写真は横の動画に背景ぼかしで全体を表示し、画面いっぱいにも切り替えられる', async ({ page }) => {
+  await startEmptyProject(page, '縦長テスト');
+  await openTab(page, '素材');
+  await page.getByLabel('周辺減光（画面の四隅を暗くする）').fill('0');
+  await page.locator('input[type=file][accept="video/*,image/*,.heic,.heif"]').setInputFiles({
+    name: '縦長の鳥居.png',
+    mimeType: 'image/png',
+    buffer: makePng([200, 30, 30], 180, 320),
+  });
+  await expect(page.getByRole('status').filter({ hasText: '縦長の素材は' })).toContainText('背景をぼかして');
+  await expectSaved(page, (p) => p.videoClips[0]?.fit === 'blur', '背景ぼかしで置かれる');
+
+  await seek(page, 6);
+  // The photo in the middle, its darkened, blurred copy at the sides (not black, not full red)
+  const sideRed = async () => (await previewPixel(page, 0.15, 0.5))[0];
+  await expect.poll(async () => (await previewPixel(page, 0.5, 0.5))[0]).toBeGreaterThan(185);
+  await expect.poll(sideRed, { message: '左右はぼかした背景' }).toBeGreaterThan(80);
+  expect(await sideRed()).toBeLessThan(170);
+
+  await page.getByRole('button', { name: '画面いっぱい' }).click();
+  await expect(page.getByRole('button', { name: '画面いっぱい' })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(sideRed, { message: '画面いっぱいなら端まで写真' }).toBeGreaterThan(185);
+  // A portrait photo filling a landscape frame overflows top and bottom: only that way can be moved
+  await expect(page.getByLabel('見せる位置（上下）')).toBeVisible();
+  await expect(page.getByLabel('見せる位置（左右）')).toHaveCount(0);
+  await page.getByLabel('見せる位置（上下）').fill('0');
+  await expectSaved(page, (p) => p.videoClips[0]?.fit === 'cover' && p.videoClips[0]?.framing?.y === 0, '上を見せる');
 });
 
 test('周辺減光は弱めたり切ったりでき、元に戻せる', async ({ page }) => {

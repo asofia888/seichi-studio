@@ -11,7 +11,7 @@ import {
   saveProjectToStorage,
   setCurrentProjectSlot,
 } from './services/storage';
-import { audioEngine } from './services/audioEngine';
+import { audioEngine, takeWarnings } from './services/audioEngine';
 import { nudgeItem, resizeItem, rippleDeleteClip, splitItemAtTime, TimelineItemKind } from './services/timelineEdit';
 import { historyReducer, createHistory, ProjectUpdate } from './services/projectHistory';
 import { notify } from './services/notifications';
@@ -348,8 +348,9 @@ export default function App() {
       // Stop recording and place on timeline
       try {
         setIsPlaying(false);
-        const { blob, url, duration } = await audioEngine.stopRecording();
+        const { blob, url, duration, check } = await audioEngine.stopRecording();
         setIsRecordingMic(false);
+        for (const warning of check ? takeWarnings(check) : []) notify(warning, 'error');
 
         // Extract waveform from recorded microphone audio
         const waveform = await audioEngine.extractWaveform(blob, 40);
@@ -374,6 +375,8 @@ export default function App() {
           dataUrl: url,
           blobKey,
           isRecorded: true,
+          // A voice recorded at home picks up desk knocks, the PC's fan and air conditioning below it
+          lowCut: true,
           sourceDuration: duration,
           waveform,
         };

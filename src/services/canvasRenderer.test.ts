@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { canvasRenderer, lineBreakUnits } from './canvasRenderer';
+import { canvasRenderer } from './canvasRenderer';
+import { lineBreakUnits } from './textLayout';
+import { telopOpacity } from './telopCards';
 import { safeRect } from './safeArea';
 import { initialProjectData } from './sampleData';
-import { AspectRatio, ProjectData, SupportedLanguage } from '../types';
+import { AspectRatio, MultilingualSubtitleItem, ProjectData, SupportedLanguage } from '../types';
 
 interface DrawnText {
   text: string;
   size: number;
+  font: string;
+  fill: string;
   left: number;
   right: number;
   top: number;
@@ -32,7 +36,16 @@ function recordingContext() {
       const width = measure(text);
       const align = state.textAlign;
       const left = align === 'center' ? x - width / 2 : align === 'right' || align === 'end' ? x - width : x;
-      drawn.push({ text, size, left, right: left + width, top: y - size * 0.88, bottom: y + size * 0.12 });
+      drawn.push({
+        text,
+        size,
+        font: String(state.font),
+        fill: String(state.fillStyle),
+        left,
+        right: left + width,
+        top: y - size * 0.88,
+        bottom: y + size * 0.12,
+      });
     },
     save: () => saved.push({ ...state }),
     restore: () => Object.assign(state, saved.pop()),
@@ -134,6 +147,35 @@ describe('canvasRenderer text layout', () => {
   });
 });
 
+describe('branding', () => {
+  it('draws names and titles in the chosen typeface and colour', () => {
+    const project = sampleProject('16:9', {
+      branding: {
+        ...initialProjectData.branding,
+        fontFamily: 'Zen Old Mincho',
+        primaryColor: '#3366CC',
+        opTitle: { ja: '戸隠', en: '' },
+        opSubtitle: { ja: '五社めぐり', en: '' },
+      },
+    });
+    const { ctx, drawn } = recordingContext();
+    canvasRenderer.renderFrame(ctx, project, project.branding.opDuration / 2, 'ja');
+    const title = drawn.find((d) => d.text === '戸隠');
+    const subtitle = drawn.find((d) => d.text === '五社めぐり');
+    expect(title?.font).toContain("'Zen Old Mincho'");
+    expect(subtitle?.fill).toBe('#3366CC');
+  });
+
+  it('falls back to the default look for a colour that is not one', () => {
+    const project = sampleProject('16:9', {
+      branding: { ...initialProjectData.branding, primaryColor: 'gold', opSubtitle: { ja: '副題', en: '' } },
+    });
+    const { ctx, drawn } = recordingContext();
+    canvasRenderer.renderFrame(ctx, project, project.branding.opDuration / 2, 'ja');
+    expect(drawn.find((d) => d.text === '副題')?.fill).toBe('#D4AF37');
+  });
+});
+
 describe('line breaking', () => {
   it('keeps Japanese words and their particles together', () => {
     expect(lineBreakUnits('樹齢四百年を超える巨大な杉並木が、静寂の参道に厳かな空気を漂わせます。')).toEqual([
@@ -181,5 +223,38 @@ describe('line breaking', () => {
     expect(lines('16:9')).toEqual(['樹齢四百年を超える巨大な杉並木が、', '静寂の参道に厳かな空気を漂わせます。']);
     // Narrower on Shorts: three lines, each ending between phrases
     expect(lines('9:16')).toEqual(['樹齢四百年を超える巨大な', '杉並木が、静寂の参道に', '厳かな空気を漂わせます。']);
+  });
+});
+
+describe('telopOpacity', () => {
+  const telop = (id: string, startTime: number, duration: number, category = 'commentary' as const) =>
+    ({ id, startTime, duration, category, text: { ja: id, en: '' } }) as MultilingualSubtitleItem;
+
+  it('fades a telop in and out', () => {
+    const a = telop('a', 2, 4);
+    expect(telopOpacity([a], a, 2)).toBe(0);
+    expect(telopOpacity([a], a, 2.15)).toBeCloseTo(0.5);
+    expect(telopOpacity([a], a, 4)).toBe(1);
+    expect(telopOpacity([a], a, 5.85)).toBeCloseTo(0.5);
+  });
+
+  it('changes straight to the next telop of the same kind, without a blink', () => {
+    const first = telop('first', 2, 3);
+    const second = telop('second', 5, 3);
+    const both = [first, second];
+    expect(telopOpacity(both, first, 4.95)).toBe(1);
+    expect(telopOpacity(both, second, 5)).toBe(1);
+    // ...but still fades in at the start of the first and out at the end of the last
+    expect(telopOpacity(both, first, 2)).toBe(0);
+    expect(telopOpacity(both, second, 7.85)).toBeCloseTo(0.5);
+    // A card of another kind starting there fades in as usual
+    const card = telop('card', 5, 3, 'sanctuary_header' as never);
+    expect(telopOpacity([first, card], card, 5)).toBe(0);
+  });
+
+  it('fades a very short telop over a third of its length', () => {
+    const blink = telop('blink', 0, 0.6);
+    expect(telopOpacity([blink], blink, 0.1)).toBeCloseTo(0.5);
+    expect(telopOpacity([blink], blink, 0.3)).toBe(1);
   });
 });

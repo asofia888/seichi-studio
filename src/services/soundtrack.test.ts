@@ -5,8 +5,10 @@ import {
   duckEnvelope,
   envelopeValueAt,
   fadeEnvelope,
+  LowCutWork,
   MIX_SAMPLE_RATE,
   mixVoice,
+  newLowCutState,
   planSoundtrack,
   Voice,
   voicePieces,
@@ -47,6 +49,7 @@ const voice = (parts: Partial<Voice> = {}): Voice => ({
   loop: false,
   fade: [{ t: 0, v: 1 }],
   duck: null,
+  lowCut: false,
   ...parts,
 });
 
@@ -82,12 +85,16 @@ const sine = (freq: number, seconds: number, sampleRate = RATE, amplitude = 0.5)
 async function mix(voices: [Voice, VoiceSource][], seconds: number, blockLengths: number[]): Promise<Float32Array[]> {
   const total = Math.round(seconds * RATE);
   const result = [new Float32Array(total), new Float32Array(total)];
-  const scratch = new Float32Array(Math.max(...blockLengths));
+  const longest = Math.max(...blockLengths);
+  const scratch = new Float32Array(longest);
+  // As the mixer does: a filter state for each voice, one working buffer for all
+  const buffer = [new Float32Array(longest), new Float32Array(longest)];
+  const lowCuts: LowCutWork[] = voices.map(() => ({ state: newLowCutState(), buffer }));
   let from = 0;
   for (let b = 0; from < total; b++) {
     const length = Math.min(total - from, blockLengths[Math.min(b, blockLengths.length - 1)]);
     const block = [new Float32Array(length), new Float32Array(length)];
-    for (const [v, source] of voices) await mixVoice(block, from, v, source, scratch);
+    for (const [i, [v, source]] of voices.entries()) await mixVoice(block, from, v, source, scratch, lowCuts[i]);
     result[0].set(block[0], from);
     result[1].set(block[1], from);
     from += length;
@@ -382,6 +389,70 @@ describe('mixVoice', () => {
     for (const at of [10 * RATE, 20 * RATE]) {
       expect(Math.abs(cut[0][at] - cut[0][at - 1])).toBeLessThan(0.05);
     }
+  });
+});
+
+describe('low cut', () => {
+  /** Level of the last second of a sound, in dB against a sine of amplitude 0.5 */
+  const levelDb = (samples: Float32Array) => {
+    const tail = samples.subarray(samples.length - RATE);
+    const rms = Math.sqrt(tail.reduce((sum, x) => sum + x * x, 0) / tail.length);
+    return 20 * Math.log10(rms / (0.5 * Math.SQRT1_2));
+  };
+  const filtered = async (freq: number) => {
+    const [left] = await mix([[voice({ end: 3, lowCut: true }), wholeFile([sine(freq, 3)])]], 3, [3 * RATE]);
+    return levelDb(left);
+  };
+
+  it('takes away the rumble of wind and keeps the voice', async () => {
+    expect(await filtered(30)).toBeLessThan(-18); // wind, handling noise
+    expect(await filtered(50)).toBeLessThan(-11);
+    expect(await filtered(100)).toBeCloseTo(-3, 0); // where it starts
+    expect(Math.abs(await filtered(300))).toBeLessThan(0.2); // a voice
+    expect(Math.abs(await filtered(2000))).toBeLessThan(0.05);
+  });
+
+  it('leaves a voice without it untouched', async () => {
+    const tone = sine(30, 3);
+    const [left] = await mix([[voice({ end: 3 }), wholeFile([tone])]], 3, [3 * RATE]);
+    expect(maxDifference(left, tone)).toBeLessThan(1e-6);
+  });
+
+  it('gives the same sound however the mix is cut into blocks', async () => {
+    const rumble = Float32Array.from(sine(40, 12), (x, i) => x + 0.3 * Math.sin((2 * Math.PI * 440 * i) / RATE));
+    const voices: [Voice, VoiceSource][] = [
+      [voice({ start: 1, end: 11, lowCut: true, fade: fadeEnvelope(1, 11, 0.8, 0.5, 0.5) }), wholeFile([rumble])],
+      [voice({ start: 0, end: 12, loop: true }), wholeFile([sine(220, 1.7)])],
+    ];
+    const whole = await mix(voices, 12, [12 * RATE]);
+    const cut = await mix(voices, 12, [Math.round(3.3 * RATE)]);
+    expect(maxDifference(cut[0], whole[0])).toBeLessThan(1e-5);
+    expect(maxDifference(cut[1], whole[1])).toBeLessThan(1e-5);
+  });
+
+  it('is planned for the sounds that have it', () => {
+    const project = makeProject({
+      duration: 10,
+      audioTracks: [track('take', 'narration', 0, 5, { lowCut: true }), track('music', 'bgm', 0, 10)],
+      videoClips: [
+        {
+          id: 'walk',
+          name: 'walk',
+          type: 'video',
+          dataUrl: 'blob:walk',
+          startTime: 0,
+          duration: 10,
+          trimStart: 0,
+          trimEnd: 10,
+          lowCut: true,
+        },
+      ],
+    });
+    expect(planSoundtrack(project, 10).map((v) => [v.name, v.lowCut])).toEqual([
+      ['take', true],
+      ['music', false],
+      ['walk', true],
+    ]);
   });
 });
 

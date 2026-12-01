@@ -9,6 +9,11 @@ export interface TestVideo {
   name: string;
   seconds: number;
   color: string;
+  /** Colour of the lower half (default: all `color`) */
+  bottomColor?: string;
+  /** Size of the picture (default 320 x 180) */
+  width?: number;
+  height?: number;
   /** Seconds where a voice-like sound plays (otherwise only faint noise) */
   speech?: [number, number];
   /** A steady tone of this many Hz through the whole video */
@@ -42,7 +47,9 @@ export async function makeVideos(
         const mb = await import(url);
         const results: string[] = [];
         for (const v of videos) {
-          const canvas = new OffscreenCanvas(320, 180);
+          const width = v.width ?? 320;
+          const height = v.height ?? 180;
+          const canvas = new OffscreenCanvas(width, height);
           const ctx = canvas.getContext('2d')!;
           const output = new mb.Output({ format: new mb.Mp4OutputFormat(), target: new mb.BufferTarget() });
           const video = new mb.CanvasSource(canvas, { codec: 'avc', bitrate: 1_000_000 });
@@ -72,9 +79,13 @@ export async function makeVideos(
           // A still, detailed picture (stripes), so it counts as steady and sharp
           for (let f = 0; f < v.seconds * 30; f++) {
             ctx.fillStyle = v.color;
-            ctx.fillRect(0, 0, 320, 180);
+            ctx.fillRect(0, 0, width, height);
+            if (v.bottomColor) {
+              ctx.fillStyle = v.bottomColor;
+              ctx.fillRect(0, height / 2, width, height / 2);
+            }
             ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
-            for (let x = 0; x < 320; x += 16) ctx.fillRect(x, 0, 8, 180);
+            for (let x = 0; x < width; x += 16) ctx.fillRect(x, 0, 8, height);
             await video.add(f / 30, 1 / 30);
           }
           await output.finalize();

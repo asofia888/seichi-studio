@@ -5,6 +5,7 @@ import { PlayheadSeconds } from '../usePlayhead';
 import type { ProjectUpdate } from '../../services/projectHistory';
 import { Type, Trash2, Bookmark, MessageSquare, Sparkles } from 'lucide-react';
 import { TitleCardsSection } from './TitleCardsSection';
+import { BrandingSection } from './BrandingSection';
 
 interface TelopPanelProps {
   project: ProjectData;
@@ -397,6 +398,9 @@ export const TelopPanel: React.FC<TelopPanelProps> = ({
 
       {/* Opening and ending cards */}
       <TitleCardsSection project={project} onUpdateProject={onUpdateProject} />
+
+      {/* Typeface and colours of every telop and card */}
+      <BrandingSection project={project} onUpdateProject={onUpdateProject} />
     </div>
   );
 };

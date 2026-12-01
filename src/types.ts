@@ -69,6 +69,9 @@ export interface VideoClipItem {
   trimEnd: number;
   sourceDuration?: number; // 動画ファイル自体の長さ（秒）。トリムはこの範囲まで
   volume?: number; // 動画の元音声の音量 0.0 - 1.0（未設定は1.0）
+  lowCut?: boolean; // 元音声の低音（風・振動ノイズ）をカットする
+  fit?: 'cover' | 'blur'; // 画面への収め方：いっぱいに広げる（はみ出しを切る）／全体を表示して背景をぼかす（未設定は cover）
+  framing?: { x: number; y: number }; // cover で残す位置 0〜1（0 = 左・上、0.5 = 中央、1 = 右・下）
   speechRanges?: [number, number][]; // 元動画内で人が話している区間（素材ファイル内の秒）。BGMはこの間も下がる
   track?: 'main' | 'overlay'; // 'overlay' = Bロール（本編の上に重ねる映像）。未設定は本編
   speed?: number; // 再生速度 0.25〜4（未設定は1）。動画のみ
@@ -148,6 +151,7 @@ export interface AudioTrackItem {
   dataUrl?: string;
   blobKey?: string;
   isRecorded?: boolean;
+  lowCut?: boolean; // 低音（風・振動ノイズ・空調の音）をカットする。ナレーション向け
   waveform?: number[]; // Normalized waveform peak heights (0.0 to 1.0)
   sourceDuration?: number; // Length of the sound file (seconds); trims stay inside it
   trimStart?: number; // Offset from start of source audio (seconds)

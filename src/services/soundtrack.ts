@@ -10,7 +10,7 @@
  * Pure functions on sample arrays; reading and decoding the files is in soundtrackMixer.ts.
  */
 import { ProjectData } from '../types';
-import { DEFAULT_DUCK_RAMP_SEC, DEFAULT_DUCK_VOLUME, getSpeechSpans, mergeSpans } from './audioEngine';
+import { DEFAULT_DUCK_RAMP_SEC, DEFAULT_DUCK_VOLUME, getSpeechSpans, LOW_CUT_HZ, mergeSpans } from './audioEngine';
 import { clipSoundSpan, clipSpeed } from './composition';
 
 /** Sample rate of the mix */
@@ -42,6 +42,8 @@ export interface Voice {
   fade: EnvelopePoint[];
   /** BGM only: how far it is turned down while someone speaks */
   duck: EnvelopePoint[] | null;
+  /** Take away the rumble below LOW_CUT_HZ (wind, handling noise) */
+  lowCut: boolean;
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -118,6 +120,7 @@ export function planSoundtrack(project: ProjectData, duration: number): Voice[] 
             track.autoDucking?.fadeSec ?? DEFAULT_DUCK_RAMP_SEC,
           )
         : null,
+      lowCut: track.lowCut === true,
     });
   }
 
@@ -142,6 +145,7 @@ export function planSoundtrack(project: ProjectData, duration: number): Voice[] 
         loop: false,
         fade: fadeEnvelope(start, end, volume, span.fadeIn, span.fadeOut),
         duck: null,
+        lowCut: clip.lowCut === true,
       });
     }
   }
@@ -305,9 +309,72 @@ export function addPiece(
   }
 }
 
+// ---------------------------------------------------------------------------
+// Low cut
+// ---------------------------------------------------------------------------
+
+/** Coefficients of a second-order Butterworth high-pass filter (as the preview's BiquadFilterNode computes them) */
+function lowCutCoefficients(sampleRate: number) {
+  const w0 = (2 * Math.PI * LOW_CUT_HZ) / sampleRate;
+  const cos = Math.cos(w0);
+  const alpha = Math.sin(w0) / (2 * Math.SQRT1_2);
+  const a0 = 1 + alpha;
+  return {
+    b0: (1 + cos) / 2 / a0,
+    b1: -(1 + cos) / a0,
+    b2: (1 + cos) / 2 / a0,
+    a1: (-2 * cos) / a0,
+    a2: (1 - alpha) / a0,
+  };
+}
+const LOW_CUT = lowCutCoefficients(MIX_SAMPLE_RATE);
+
+/** What the low cut of one voice remembers from one block to the next: the last two samples in and out, per channel */
+export interface LowCutState {
+  x1: number[];
+  x2: number[];
+  y1: number[];
+  y2: number[];
+}
+
+export const newLowCutState = (): LowCutState => ({ x1: [0, 0], x2: [0, 0], y1: [0, 0], y2: [0, 0] });
+
+/** Filter samples `from` to `to` of each channel in place, carrying on from `state` */
+export function applyLowCut(channels: Float32Array[], from: number, to: number, state: LowCutState): void {
+  const { b0, b1, b2, a1, a2 } = LOW_CUT;
+  channels.forEach((samples, c) => {
+    let { [c]: x1 } = state.x1;
+    let { [c]: x2 } = state.x2;
+    let { [c]: y1 } = state.y1;
+    let { [c]: y2 } = state.y2;
+    for (let n = from; n < to; n++) {
+      const x = samples[n];
+      const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+      x2 = x1;
+      x1 = x;
+      y2 = y1;
+      y1 = y;
+      samples[n] = y;
+    }
+    state.x1[c] = x1;
+    state.x2[c] = x2;
+    state.y1[c] = y1;
+    state.y2[c] = y2;
+  });
+}
+
+/** Room for mixing a voice with a low cut: its filter's state and two channels of a block */
+export interface LowCutWork {
+  state: LowCutState;
+  buffer: Float32Array[];
+}
+
 /**
  * Add `voice` to a block of the mix: `out` holds the two channels, beginning at output sample
- * `blockStart`. `scratch` is working space of at least the block's length.
+ * `blockStart`. `scratch` is working space of at least the block's length. A voice with a low
+ * cut is filtered on its own first, in `lowCut` (needed for it): the filter carries on from the
+ * previous block and starts afresh where the voice begins, so the mix stays the same wherever
+ * the blocks are cut, as long as they are mixed in order.
  */
 export async function mixVoice(
   out: Float32Array[],
@@ -315,6 +382,7 @@ export async function mixVoice(
   voice: Voice,
   source: VoiceSource,
   scratch: Float32Array,
+  lowCut?: LowCutWork,
 ): Promise<void> {
   const blockLength = out[0].length;
   const pieces = voicePieces(voice, voice.loop ? source.duration : null, blockStart, blockStart + blockLength);
@@ -324,10 +392,29 @@ export async function mixVoice(
   writeEnvelope(gain, voice.fade, blockStart);
   if (voice.duck) writeEnvelope(gain, voice.duck, blockStart, true);
 
+  const filtered = voice.lowCut && lowCut;
+  const target = filtered ? lowCut.buffer.map((channel) => channel.subarray(0, blockLength)) : out;
+  // The voice plays without a break from its first piece to its last
+  const from = pieces[0].from - blockStart;
+  const to = pieces[pieces.length - 1].to - blockStart;
+  if (filtered) {
+    for (const channel of target) channel.fill(0, from, to);
+    if (pieces[0].from === Math.round(voice.start * MIX_SAMPLE_RATE)) Object.assign(lowCut.state, newLowCutState());
+  }
+
   for (const piece of pieces) {
     const seconds = ((piece.to - piece.from) * voice.speed) / MIX_SAMPLE_RATE;
     const sound = await source.read(piece.sourceFrom, piece.sourceFrom + seconds);
-    if (sound) addPiece(out, blockStart, piece, voice.speed, sound, gain);
+    if (sound) addPiece(target, blockStart, piece, voice.speed, sound, gain);
+  }
+
+  if (filtered) {
+    applyLowCut(target, from, to, lowCut.state);
+    for (let c = 0; c < out.length; c++) {
+      const source = target[c];
+      const mix = out[c];
+      for (let n = from; n < to; n++) mix[n] += source[n];
+    }
   }
 }
 

@@ -41,6 +41,13 @@ export function getSpeechSpans(
 export const DEFAULT_DUCK_VOLUME = 0.22;
 export const DEFAULT_DUCK_RAMP_SEC = 0.35;
 
+/**
+ * Where the low cut starts (a second-order high-pass, in the preview and the export alike): the
+ * rumble of wind on the microphone, handling and footsteps, traffic and air conditioning lies
+ * below it, while a voice (from about 85 Hz up, its body above 100 Hz) keeps its sound
+ */
+export const LOW_CUT_HZ = 100;
+
 /** Merge speech spans whose gap is too short for the BGM to come back up in between */
 export function mergeSpans(intervals: [number, number][], minGap: number): [number, number][] {
   const sorted = [...intervals].sort((a, b) => a[0] - b[0]);
@@ -150,6 +157,50 @@ export async function measureBufferLoudness(buffer: AudioBuffer): Promise<number
   return Math.round(toLufs(mean(gated)) * 10) / 10;
 }
 
+/** How narration is recorded */
+export interface RecordingSettings {
+  /**
+   * Listening on headphones: the browser's echo cancellation is left off, which keeps the voice
+   * clearer. Without headphones it is on, so the preview playing from the speakers during the
+   * take (BGM, the clips' sound) is kept out of the recording.
+   */
+  headphones: boolean;
+}
+
+/** What a finished take sounds like, so a bad one can be redone straight away */
+export interface TakeCheck {
+  /** Loudest sample, in dBFS */
+  peakDb: number;
+  /** Integrated loudness in LUFS (null: silent) */
+  loudness: number | null;
+}
+
+// A take this loud has probably been cut off at the top (the sound breaks up)...
+const TAKE_CLIPPED_DB = -0.3;
+// ...and one this quiet has to be raised so far that the room's noise comes up with it
+const TAKE_QUIET_LUFS = -36;
+
+/** Warnings about a take, in the words shown to the user (none for a good one) */
+export function takeWarnings(check: TakeCheck): string[] {
+  if (check.loudness === null) {
+    return ['録音に声が入っていません。マイクが選ばれているか、ミュートになっていないか確認してください。'];
+  }
+  const warnings: string[] = [];
+  if (check.peakDb >= TAKE_CLIPPED_DB) {
+    warnings.push('録音の音が割れている可能性があります。マイクから少し離れるか、入力音量を下げて録り直してください。');
+  }
+  if (check.loudness < TAKE_QUIET_LUFS) {
+    warnings.push('録音の声が小さすぎます。マイクに近づくか、入力音量を上げて録り直すと雑音が目立ちにくくなります。');
+  }
+  return warnings;
+}
+
+const RECORDING_SETTINGS_KEY = 'seichi.recordingSettings';
+// Formats the recorder is asked for, best first (Safari records MP4 / AAC, the others WebM / Opus)
+const RECORDING_TYPES = ['audio/webm;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm'];
+// Enough for a clean voice in either format
+const RECORDING_BITRATE = 160_000;
+
 class AudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -160,7 +211,11 @@ class AudioEngine {
   // Output level meter: every media element is routed through masterGain, which feeds these analysers
   private analysers: { left: AnalyserNode; right: AnalyserNode } | null = null;
   private levelBuffer = new Float32Array(2048);
-  private connectedElements = new WeakSet<HTMLMediaElement>();
+  // Each media element's sound, and the low cut it goes through when that is on
+  private routes = new WeakMap<
+    HTMLMediaElement,
+    { source: MediaElementAudioSourceNode; lowCut: BiquadFilterNode; on: boolean }
+  >();
 
   // Measured loudness per sound file URL
   private loudnessCache = new Map<string, Promise<number | null>>();
@@ -223,6 +278,7 @@ class AudioEngine {
       const isInside = currentTime >= track.startTime && currentTime < track.startTime + track.duration;
       const isTrackMuted = mutedTracks && mutedTracks[track.type] === true;
 
+      this.setLowCut(el, track.lowCut === true);
       if (isPlaying && isInside && !isTrackMuted) {
         const targetSeek = currentTime - track.startTime + (track.trimStart || 0);
         if (Math.abs(el.currentTime - targetSeek) > 0.25) {
@@ -306,13 +362,29 @@ class AudioEngine {
   /** Route a media element's sound through the engine so the level meter hears it */
   public connectMediaElement(el: HTMLMediaElement) {
     this.init();
-    if (!this.ctx || !this.masterGain || this.connectedElements.has(el)) return;
+    if (!this.ctx || !this.masterGain || this.routes.has(el)) return;
     try {
-      this.ctx.createMediaElementSource(el).connect(this.masterGain);
-      this.connectedElements.add(el);
+      const source = this.ctx.createMediaElementSource(el);
+      // The same filter as the export's (soundtrack.ts), used while the low cut is on
+      const lowCut = this.ctx.createBiquadFilter();
+      lowCut.type = 'highpass';
+      lowCut.frequency.value = LOW_CUT_HZ;
+      lowCut.Q.value = Math.SQRT1_2;
+      lowCut.connect(this.masterGain);
+      source.connect(this.masterGain);
+      this.routes.set(el, { source, lowCut, on: false });
     } catch (e) {
       console.warn('Could not route media element through the level meter:', e);
     }
+  }
+
+  /** Play a media element's sound with or without the low cut */
+  public setLowCut(el: HTMLMediaElement, on: boolean) {
+    const route = this.routes.get(el);
+    if (!route || route.on === on || !this.masterGain) return;
+    route.source.disconnect();
+    route.source.connect(on ? route.lowCut : this.masterGain);
+    route.on = on;
   }
 
   /** Current output level per channel in dBFS: RMS for the meter and peak for clipping (-Infinity when silent) */
@@ -353,6 +425,23 @@ class AudioEngine {
   /**
    * Microphone recording feature
    */
+  public getRecordingSettings(): RecordingSettings {
+    try {
+      const saved = JSON.parse(localStorage.getItem(RECORDING_SETTINGS_KEY) ?? '{}');
+      return { headphones: saved?.headphones === true };
+    } catch {
+      return { headphones: false };
+    }
+  }
+
+  public setRecordingSettings(settings: RecordingSettings) {
+    try {
+      localStorage.setItem(RECORDING_SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      // Not kept for next time (e.g. private browsing); this session still uses it
+    }
+  }
+
   public async startRecording(): Promise<void> {
     // A second recorder would orphan the first one and mix both into recordedChunks
     if (this.mediaRecorder || this.isStartingRecording) {
@@ -361,8 +450,19 @@ class AudioEngine {
     this.isStartingRecording = true;
     try {
       this.recordedChunks = [];
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      this.mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+      const { headphones } = this.getRecordingSettings();
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          // The browser's automatic volume rises and falls between sentences (and pumps up the
+          // room in the pauses); the export evens out the loudness instead
+          autoGainControl: false,
+          echoCancellation: !headphones,
+          noiseSuppression: true,
+          channelCount: 1,
+        },
+      });
+      const mimeType = RECORDING_TYPES.find((type) => MediaRecorder.isTypeSupported?.(type));
+      this.mediaRecorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: RECORDING_BITRATE });
 
       this.mediaRecorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) {
@@ -377,7 +477,7 @@ class AudioEngine {
     }
   }
 
-  public stopRecording(): Promise<{ blob: Blob; url: string; duration: number }> {
+  public stopRecording(): Promise<{ blob: Blob; url: string; duration: number; check: TakeCheck | null }> {
     return new Promise((resolve, reject) => {
       const recorder = this.mediaRecorder;
       if (!recorder) {
@@ -390,23 +490,33 @@ class AudioEngine {
         recorder.stream.getTracks().forEach((t) => t.stop());
         this.mediaRecorder = null;
 
-        const blob = new Blob(this.recordedChunks, { type: 'audio/webm' });
+        const blob = new Blob(this.recordedChunks, { type: recorder.mimeType || 'audio/webm' });
         const url = URL.createObjectURL(blob);
 
         // Chrome's MediaRecorder WebM has no duration header, so <audio>.duration reports Infinity.
         // Decode the audio for the real length, falling back to the wall-clock recording time.
         let duration = elapsedSec;
+        let check: TakeCheck | null = null;
         try {
-          this.init();
-          const decoded = await this.ctx!.decodeAudioData(await blob.arrayBuffer());
+          const decoded = await new OfflineAudioContext(1, 1, LOUDNESS_SAMPLE_RATE).decodeAudioData(
+            await blob.arrayBuffer(),
+          );
           if (Number.isFinite(decoded.duration) && decoded.duration > 0) {
             duration = decoded.duration;
           }
+          let peak = 0;
+          for (let c = 0; c < decoded.numberOfChannels; c++) {
+            for (const x of decoded.getChannelData(c)) peak = Math.max(peak, Math.abs(x));
+          }
+          check = {
+            peakDb: peak > 0 ? 20 * Math.log10(peak) : -Infinity,
+            loudness: await measureBufferLoudness(decoded),
+          };
         } catch (e) {
           console.warn('Could not decode recording, using elapsed time as duration:', e);
         }
 
-        resolve({ blob, url, duration });
+        resolve({ blob, url, duration, check });
       };
 
       recorder.stop();

@@ -55,3 +55,30 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  # The Chromium of the job above cannot write AAC, so there a video with sound is a WebM. Most
+  # people use Chrome or Edge on Windows, where it is an MP4 (H.264 / AAC): that is exported here,
+  # with the installed Google Chrome (it fails, rather than skips, if AAC cannot be written).
+  e2e-windows:
+    name: ブラウザテスト（Windows・Chrome の MP4 / AAC 書き出し）
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      E2E_BROWSER_CHANNEL: chrome
+      E2E_REQUIRE_AAC: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 音声つきの書き出し
+        run: npx playwright test export.spec --grep "AAC|BGM"
+      - name: 失敗したときの記録を残す
+        if: ${{ !cancelled() && failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-windows
+          path: playwright-report/
+          retention-days: 7

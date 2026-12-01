@@ -12,6 +12,7 @@ import {
   type InputAudioTrack,
   type InputVideoTrack,
 } from 'mediabunny';
+import { hdrVideoMessage, undecodableVideoAdvice } from './mediaCheck';
 
 export interface VideoAnalysis {
   file: File;
@@ -373,6 +374,7 @@ export async function analyzeVideo(
     const videoTrack = await input.getPrimaryVideoTrack();
     const audioTrack = await input.getPrimaryAudioTrack();
     if (!videoTrack) throw new Error(`「${file.name}」には映像が入っていないため、使いませんでした。`);
+    if (await videoTrack.hasHighDynamicRange().catch(() => false)) warnings.push(hdrVideoMessage(file.name));
 
     // Sound and picture are read side by side; the overall progress follows the slower of the two
     let audioDone = audioTrack ? 0 : 1;
@@ -398,8 +400,9 @@ export async function analyzeVideo(
 
     const qualityTask = (async () => {
       if (!(await videoTrack.canDecode())) {
+        const codec = await videoTrack.getCodec().catch(() => null);
         warnings.push(
-          `「${name}」の映像はこのブラウザで解析できない形式のため、見どころを選ばずに使いました（プレビュー・書き出しにも映らない可能性があります）。`,
+          `「${name}」の映像はこのブラウザで解析できない形式のため、見どころを選ばずに使いました（プレビュー・書き出しにも映らない可能性があります）。${undecodableVideoAdvice(codec)}`,
         );
         return null;
       }

@@ -17,6 +17,9 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     ...devices['Desktop Chrome'],
+    // E2E_BROWSER_CHANNEL=chrome (or msedge) drives the installed Google Chrome / Edge instead of
+    // the test Chromium: they can write AAC, so a video with sound is exported as an MP4
+    channel: process.env.E2E_BROWSER_CHANNEL || undefined,
     baseURL: `http://localhost:${PORT}`,
     // The app is laid out for a PC screen
     viewport: { width: 1440, height: 900 },

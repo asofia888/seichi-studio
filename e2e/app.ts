@@ -89,7 +89,7 @@ export async function loadProjectFile(page: Page, project: ProjectData) {
   await expect(titleInput(page)).toHaveValue(project.title);
 }
 
-/** A project with no opening/ending cards and nothing on the timeline, loaded from a file */
+/** A project with no opening/ending cards and nothing on the timeline, loaded from a file (the first clip added starts at 0 s) */
 export async function startEmptyProject(page: Page, title = 'E2E テスト') {
   await openApp(page);
   const project = makeProject({ title, duration: 0 });
@@ -116,7 +116,7 @@ export async function openTab(page: Page, tab: keyof typeof TABS) {
 export async function addPhotos(page: Page, photos: { name: string; png: Buffer }[]) {
   await openTab(page, '素材');
   for (const photo of photos) {
-    await page.locator('input[type=file][accept="video/*,image/*"]').setInputFiles({
+    await page.locator('input[type=file][accept="video/*,image/*,.heic,.heif"]').setInputFiles({
       name: photo.name,
       mimeType: 'image/png',
       buffer: photo.png,

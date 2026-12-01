@@ -35,6 +35,8 @@ import { canvasRenderer, DecodedFrame } from './canvasRenderer';
 import { pictureAt, pictureLayers } from './composition';
 import { MasteringChain, planMastering } from './mastering';
 import { MIX_SAMPLE_RATE } from './soundtrack';
+import { brandTheme } from './brandTheme';
+import { needsWholeFrame, wholeFrameSize } from './framing';
 import { MIX_BLOCK_SEC, SoundtrackMixer, toAudioBuffer } from './soundtrackMixer';
 
 export interface ExportProgress {
@@ -244,7 +246,11 @@ class VideoFrameProvider {
         throw new Error('unsupported codec');
       }
       const firstTimestamp = await track.getFirstTimestamp();
-      const sink = new CanvasSink(track, { width: this.width, height: this.height, fit: 'cover', poolSize: 2 });
+      // Usually decoded already cut to the frame; whole when shown whole or cut off-centre (the renderer places it)
+      const size = needsWholeFrame(clip)
+        ? wholeFrameSize(await track.getDisplayWidth(), await track.getDisplayHeight(), this.width, this.height)
+        : { width: this.width, height: this.height };
+      const sink = new CanvasSink(track, { ...size, fit: needsWholeFrame(clip) ? 'fill' : 'cover', poolSize: 2 });
       return {
         frames: sink.canvasesAtTimestamps(times.map((t) => t + firstTimestamp)),
         input,
@@ -300,10 +306,12 @@ function collectProjectText(project: ProjectData, lang: SupportedLanguage): stri
 
 async function loadFonts(project: ProjectData, lang: SupportedLanguage) {
   const text = collectProjectText(project, lang);
+  // The typeface chosen for names and titles, and the one for everything else
+  const display = brandTheme(project.branding).displayFont.split(',')[0];
   const fontSpecs = [
-    "500 20px 'Shippori Mincho'",
-    "600 20px 'Shippori Mincho'",
-    "700 20px 'Shippori Mincho'",
+    `500 20px ${display}`,
+    `600 20px ${display}`,
+    `700 20px ${display}`,
     "400 20px 'Noto Serif JP'",
     "500 20px 'Noto Serif JP'",
     "600 20px 'Noto Serif JP'",

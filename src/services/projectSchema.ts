@@ -150,6 +150,11 @@ function videoClip(raw: Raw, id: string): VideoClipItem | null {
   if (sourceDuration !== null && sourceDuration > 0) clip.sourceDuration = sourceDuration;
   const volume = optionalNum(raw.volume, 0, 1);
   if (volume !== undefined) clip.volume = volume;
+  if (raw.lowCut === true) clip.lowCut = true;
+  if (raw.fit === 'cover' || raw.fit === 'blur') clip.fit = raw.fit;
+  if (isRecord(raw.framing)) {
+    clip.framing = { x: num(raw.framing.x, 0.5, 0, 1), y: num(raw.framing.y, 0.5, 0, 1) };
+  }
   if (raw.track === 'overlay' || raw.track === 'main') clip.track = raw.track;
   const speed = finite(raw.speed);
   if (speed !== null && speed > 0) clip.speed = speed;
@@ -261,6 +266,7 @@ function audioTrack(raw: Raw, id: string): AudioTrackItem | null {
   const blobKey = optionalStr(raw.blobKey);
   if (blobKey) track.blobKey = blobKey;
   if (typeof raw.isRecorded === 'boolean') track.isRecorded = raw.isRecorded;
+  if (raw.lowCut === true) track.lowCut = true;
   if (Array.isArray(raw.waveform)) {
     track.waveform = raw.waveform.flatMap((peak) => {
       const n = finite(peak);

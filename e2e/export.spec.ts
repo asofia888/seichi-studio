@@ -45,6 +45,35 @@ async function exportVideo(page: Page, ...choices: RegExp[]) {
   return { name: download.suggestedFilename(), bytes: readFileSync(await download.path()) };
 }
 
+/**
+ * Whether this browser can write AAC sound: Chrome and Edge on Windows and macOS can (a video
+ * with sound is then an MP4), the Chromium these tests use on Linux cannot (it is then a WebM)
+ */
+async function canEncodeAac(page: Page): Promise<boolean> {
+  return page.evaluate(async () => {
+    if (typeof AudioEncoder === 'undefined') return false;
+    const config = { codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 128000 };
+    return (await AudioEncoder.isConfigSupported(config).catch(() => ({ supported: false }))).supported === true;
+  });
+}
+
+/** Codecs and sound format of a video file, read from the file itself */
+async function trackInfo(bytes: Buffer) {
+  const input = new Input({ source: new BlobSource(new Blob([new Uint8Array(bytes)])), formats: ALL_FORMATS });
+  try {
+    const video = await input.getPrimaryVideoTrack();
+    const audio = await input.getPrimaryAudioTrack();
+    return {
+      video: (await video?.getCodec()) ?? null,
+      audio: (await audio?.getCodec()) ?? null,
+      sampleRate: audio ? await audio.getSampleRate() : null,
+      channels: audio ? await audio.getNumberOfChannels() : null,
+    };
+  } finally {
+    input.dispose();
+  }
+}
+
 /** Play the file in the page and take small pictures of it at `times` */
 async function framesAt(page: Page, bytes: Buffer, mimeType: string, times: number[]) {
   return page.evaluate(
@@ -154,28 +183,32 @@ const expectColor = (rgb: number[], matches: (rgb: number[]) => boolean, message
 
 test('写真とテロップを書き出すと、MP4 の映像に正しい順番・時刻で入る（音声なし）', async ({ page }) => {
   await startEmptyProject(page, '書き出しテスト');
-  // The first clip starts at 3 s (nothing before it): red 3-11 s, blue 11-19 s
+  // Red 0-8 s, blue 8-16 s
   await addPhotos(page, [
     { name: '朱の鳥居.png', png: makePng(RED) },
     { name: '青い空.png', png: makePng(BLUE) },
   ]);
-  await seek(page, 4);
   await openTab(page, 'テロップ');
-  await page.getByRole('button', { name: /② 解説テロップ/ }).click(); // 4 s to 10 s
+  await seek(page, 2);
+  await page.getByRole('button', { name: /② 解説テロップ/ }).click(); // 2 s to 8 s
+  // A second telop runs on past the last photo: 16-18 s has no picture
+  await seek(page, 12);
+  await page.getByRole('button', { name: /② 解説テロップ/ }).click(); // 12 s to 18 s
 
   const file = await exportVideo(page);
   await expect(page.getByText('書き出しが完了しました（MP4 (H.264)）')).toBeVisible();
   expect(file.name).toBe('書き出しテスト_JA_16x9.mp4');
 
-  const video = await framesAt(page, file.bytes, 'video/mp4', [1.5, 6, 10.5, 15]);
+  const video = await framesAt(page, file.bytes, 'video/mp4', [17, 5, 1, 10]);
   expect(video.width).toBe(1920);
   expect(video.height).toBe(1080);
-  expect(video.duration).toBeCloseTo(19, 0);
+  expect(video.duration).toBeCloseTo(18, 0);
 
   const [gap, withTelop, red, blue] = video.frames;
-  expectColor(average(gap.pixels), isDark, '写真のない1.5秒は、文字も絵もない黒い画面');
-  expectColor(center(red), isRed, '10.5秒は赤い写真');
-  expectColor(center(blue), isBlue, '15秒は青い写真');
+  const aboveTelop = gap.pixels.slice(0, Math.floor(GRID_H * 0.6) * GRID_W);
+  expectColor(average(aboveTelop), isDark, '写真のない17秒は、テロップのほかは何も描かない黒い画面');
+  expectColor(center(red), isRed, '1秒は赤い写真');
+  expectColor(center(blue), isBlue, '10秒は青い写真');
   expectColor(center(withTelop), isRed, 'テロップがあっても写真は見える');
   // The telop is burned in as a band at the bottom of the picture, and nothing else changes
   const rowDifference = Array.from({ length: GRID_H }, (_, row) => difference(withTelop, red, row, row + 1));
@@ -191,25 +224,25 @@ test('ディゾルブ・色補正・Bロールが、書き出した映像に入�
   await addPhotos(page, [
     { name: '朱の鳥居.png', png: makePng(RED) },
     { name: '青い空.png', png: makePng(BLUE) },
-  ]); // red 3-11 s, blue 11-19 s
+  ]); // red 0-8 s, blue 8-16 s
 
   // Red at half brightness
   await timeline(page).getByTitle('朱の鳥居', { exact: true }).click();
   await page.getByLabel('明るさ').fill('-50');
-  // A 2 s dissolve from red into blue, centred on the cut at 11 s
+  // A 2 s dissolve from red into blue, centred on the cut at 8 s
   await timeline(page).getByTitle('青い空', { exact: true }).click();
   await page.getByRole('button', { name: 'ディゾルブ', exact: true }).click();
   await page.getByLabel('長さ', { exact: true }).fill('2');
-  // Green B-roll from 15 s, dissolving in over 0.5 s
-  await seek(page, 15);
+  // Green B-roll from 12 s, dissolving in over 0.5 s
+  await seek(page, 12);
   const choosing = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: /Bロールとして再生位置に重ねる/ }).click();
   await (await choosing).setFiles({ name: '苔.png', mimeType: 'image/png', buffer: makePng(GREEN) });
   await expect(timeline(page).getByTitle('苔', { exact: true })).toBeVisible();
 
   const file = await exportVideo(page);
-  const video = await framesAt(page, file.bytes, 'video/mp4', [6, 11, 13, 17.5]);
-  expect(video.duration).toBeCloseTo(19, 0);
+  const video = await framesAt(page, file.bytes, 'video/mp4', [3, 8, 10, 14.5]);
+  expect(video.duration).toBeCloseTo(16, 0);
   const [darkRed, mixed, blue, green] = video.frames.map(center);
 
   expect(darkRed[0], '明るさを下げた赤（元は200）').toBeGreaterThan(70);
@@ -217,13 +250,63 @@ test('ディゾルブ・色補正・Bロールが、書き出した映像に入�
   expect(mixed[0], '切り替わりの瞬間は赤と青が半分ずつ').toBeGreaterThan(40);
   expect(mixed[2], '切り替わりの瞬間は赤と青が半分ずつ').toBeGreaterThan(80);
   expect(mixed[2], '切り替わりの瞬間は赤と青が半分ずつ').toBeLessThan(160);
-  expectColor(blue, isBlue, '13秒は青い写真');
-  expectColor(green, isGreen, '17.5秒は上に重ねた緑の Bロール');
+  expectColor(blue, isBlue, '10秒は青い写真');
+  expectColor(green, isGreen, '14.5秒は上に重ねた緑の Bロール');
 });
 
-test('BGM とナレーションを書き出すと、話している間だけ BGM が下がる（WebM）', async ({ page }) => {
+test('縦長の動画は、背景ぼかしで全体を、画面いっぱいなら選んだ位置を書き出す', async ({ page, browser }) => {
+  // A portrait phone video: blue above, green below
+  const [footage] = await makeVideos(browser, [
+    {
+      name: '縦動画.mp4',
+      seconds: 6,
+      color: '#1e3cc8',
+      bottomColor: '#28b43c',
+      width: 180,
+      height: 320,
+      recordedAt: '2026-10-01T00:40:00Z',
+    },
+  ]);
+  await startEmptyProject(page, '縦動画テスト');
+  await openTab(page, '素材');
+  await page.getByLabel('周辺減光（画面の四隅を暗くする）').fill('0');
+  const input = page.locator('input[type=file][accept="video/*,image/*,.heic,.heif"]');
+  await input.setInputFiles(footage); // 0-6 s, shown whole
+  await expectSaved(page, (p) => p.videoClips.length === 1, '1本目');
+  await input.setInputFiles(footage); // 6-12 s
+  await expectSaved(
+    page,
+    (p) => p.videoClips.length === 2 && p.videoClips.every((c) => c.fit === 'blur'),
+    '縦長は全体を表示',
+  );
+
+  // The second one fills the frame, showing its top (the blue half)
+  await page.getByRole('button', { name: '画面いっぱい' }).click();
+  await page.getByLabel('見せる位置（上下）').fill('0');
+  await expectSaved(page, (p) => p.videoClips[1].fit === 'cover' && p.videoClips[1].framing?.y === 0, '上を見せる');
+
+  const file = await exportVideo(page);
+  const video = await framesAt(page, file.bytes, 'video/mp4', [3, 9]);
+  const at = (frame: Frame, x: number, y: number) =>
+    frame.pixels[Math.floor(y * GRID_H) * GRID_W + Math.floor(x * GRID_W)];
+  const [whole, top] = video.frames;
+  // (the footage has faint white stripes, so a point may be a little lighter: the strongest channel decides)
+  const bluish = ([r, g, b]: number[]) => b > 120 && b > r + 50 && b > g + 30;
+  const greenish = ([r, g, b]: number[]) => g > 120 && g > r + 50 && g > b + 50;
+  expectColor(at(whole, 0.5, 0.25), bluish, '全体表示：上半分は青');
+  expectColor(at(whole, 0.5, 0.75), greenish, '全体表示：下半分は緑');
+  const side = at(whole, 0.1, 0.25);
+  expect(side[2], `左右はぼかして暗くした青（実際の色: ${side.join(', ')}）`).toBeGreaterThan(60);
+  expect(side[2], `左右はぼかして暗くした青（実際の色: ${side.join(', ')}）`).toBeLessThan(
+    at(whole, 0.5, 0.25)[2] - 30,
+  );
+  expectColor(at(top, 0.1, 0.9), bluish, '画面いっぱい・上寄せ：左下まで青');
+  expectColor(at(top, 0.5, 0.5), bluish, '画面いっぱい・上寄せ：中央も青');
+});
+
+test('BGM とナレーションを書き出すと、話している間だけ BGM が下がる', async ({ page }) => {
   await startEmptyProject(page, '音声テスト');
-  // 3-11 s and 11-19 s: the BGM fades out from 17 s, well after the narration
+  // 0-8 s and 8-16 s: the BGM fades out from 14 s, well after the narration
   await addPhotos(page, [
     { name: '朱の鳥居.png', png: makePng(RED) },
     { name: '青い空.png', png: makePng(BLUE) },
@@ -247,14 +330,19 @@ test('BGM とナレーションを書き出すと、話している間だけ BGM
   const take = (await savedProject(page))!.audioTracks.find((a) => a.isRecorded)!;
   const speechEnd = take.startTime + take.duration;
 
+  const mp4 = await canEncodeAac(page);
   const file = await exportVideo(page);
-  // This test browser cannot encode AAC, so a video with sound is written as WebM
-  await expect(page.getByText(/書き出しが完了しました（WebM \(VP\d \/ Opus\)）/)).toBeVisible();
-  expect(file.name).toBe('音声テスト_JA_16x9.webm');
+  // A video with sound is an MP4 (H.264 / AAC) where the browser can write AAC, a WebM (VP9 / Opus) where it cannot
+  await expect(
+    page.getByText(
+      mp4 ? '書き出しが完了しました（MP4 (H.264 / AAC)）' : /書き出しが完了しました（WebM \(VP\d \/ Opus\)）/,
+    ),
+  ).toBeVisible();
+  expect(file.name).toBe(`音声テスト_JA_16x9.${mp4 ? 'mp4' : 'webm'}`);
   // The soundtrack is brought to YouTube's loudness (the default choice)
   await expect(page.getByText(/音量 -1[34]\.\d LUFS/)).toBeVisible();
 
-  const video = await framesAt(page, file.bytes, 'video/webm', [6]);
+  const video = await framesAt(page, file.bytes, mp4 ? 'video/mp4' : 'video/webm', [6]);
   expectColor(center(video.frames[0]), isRed, '6秒は赤い写真');
 
   const before: [number, number] = [2, 3.5]; // after the BGM fade-in
@@ -262,12 +350,45 @@ test('BGM とナレーションを書き出すと、話している間だけ BGM
   const after: [number, number] = [speechEnd + 0.6, speechEnd + 1.2]; // the BGM comes back up over 0.35 s
   const sound = await toneLevels(page, file.bytes, [BGM_HZ, MIC_TONE_HZ], [before, during, after]);
   const [bgm, mic] = sound.levels;
-  expect(sound.duration).toBeCloseTo(19, 0);
+  expect(sound.duration).toBeCloseTo(16, 0);
 
   expect(bgm[0], 'BGM が鳴っている').toBeGreaterThan(0.05);
   expect(bgm[1] / bgm[0], '話している間は BGM が下がる').toBeLessThan(0.5);
   expect(bgm[2] / bgm[0], '話し終わると BGM が戻る').toBeGreaterThan(0.7);
   expect(mic[1], '録音したナレーションが聞こえる').toBeGreaterThan(5 * mic[0]);
+});
+
+test('AAC を書き出せるブラウザでは、音声つきの動画を MP4（H.264 / AAC・48kHz ステレオ）で書き出す', async ({
+  page,
+}) => {
+  await startEmptyProject(page, 'AACテスト');
+  const aac = await canEncodeAac(page);
+  // The Windows job of the CI is there to run this test: there it must not pass by being skipped
+  if (process.env.E2E_REQUIRE_AAC) expect(aac, 'このブラウザ（パソコン）で AAC を書き出せる').toBe(true);
+  test.skip(
+    !aac,
+    'このブラウザは AAC を書き出せない（Windows・Mac の Chrome / Edge で確かめる。CI では Windows のジョブ）',
+  );
+  await addPhotos(page, [{ name: '朱の鳥居.png', png: makePng(RED) }]); // 0-8 s (the BGM is fitted to it)
+  await openTab(page, '音声');
+  const choosing = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: /手持ちのBGM音源/ }).click();
+  await (await choosing).setFiles({ name: '雅楽.wav', mimeType: 'audio/wav', buffer: makeWav(BGM_HZ, 11, 0.5) });
+  await expect(timeline(page).getByTitle('雅楽', { exact: true })).toBeVisible();
+
+  const file = await exportVideo(page);
+  await expect(page.getByText('書き出しが完了しました（MP4 (H.264 / AAC)）')).toBeVisible();
+  expect(file.name).toBe('AACテスト_JA_16x9.mp4');
+  expect(await trackInfo(file.bytes)).toEqual({ video: 'avc', audio: 'aac', sampleRate: 48000, channels: 2 });
+
+  const video = await framesAt(page, file.bytes, 'video/mp4', [6]);
+  expectColor(center(video.frames[0]), isRed, '6秒は赤い写真');
+  // The music plays from start to end at the right pitch, without breaking up
+  const sound = await toneLevels(page, file.bytes, [BGM_HZ, BGM_HZ * 1.5], [[2, 6]]);
+  expect(sound.duration).toBeCloseTo(8, 0);
+  expect(sound.levels[0][0], 'BGM が鳴っている').toBeGreaterThan(0.05);
+  expect(sound.levels[1][0], '違う高さの音にはなっていない').toBeLessThan(sound.levels[0][0] / 20);
+  expect(sound.peak, '0 dBFS に届かない').toBeLessThan(0.95);
 });
 
 test('音が重なって大きくなっても、書き出した音声は割れない（音量をそろえない場合も）', async ({ page }) => {
@@ -302,21 +423,21 @@ test('動画の音は使う部分だけが正しい時刻に入り、60fps で�
   ]);
   await startEmptyProject(page, '動画音声テスト');
   await openTab(page, '素材');
-  await page.locator('input[type=file][accept="video/*,image/*"]').setInputFiles(footage);
+  await page.locator('input[type=file][accept="video/*,image/*,.heic,.heif"]').setInputFiles(footage);
   const clip = timeline(page).getByTitle('拝殿', { exact: true });
-  await expect(clip).toBeVisible(); // 3-15 s
+  await expect(clip).toBeVisible(); // 0-12 s
 
-  // Cut off the first 5 s of footage: split at 8 s and delete the first piece, so the rest moves up to 3 s
+  // Cut off the first 5 s of footage: split at 5 s and delete the first piece, so the rest moves up to 0 s
   await clip.click();
-  await seek(page, 8);
+  await seek(page, 5);
   await pressShortcut(page, 's');
   await clip.click();
   await pressShortcut(page, 'Delete');
   await expectSaved(
     page,
     (p) =>
-      p.videoClips.length === 1 && p.videoClips[0].startTime === 3 && Math.abs(p.videoClips[0].trimStart - 5) < 0.01,
-    '残りの部分（素材の5秒目から）が3秒目に詰まる',
+      p.videoClips.length === 1 && p.videoClips[0].startTime === 0 && Math.abs(p.videoClips[0].trimStart - 5) < 0.01,
+    '残りの部分（素材の5秒目から）が先頭に詰まる',
   );
 
   const file = await exportVideo(page, /^60/);
@@ -324,17 +445,17 @@ test('動画の音は使う部分だけが正しい時刻に入り、60fps で�
   const stats = await videoStats(file.bytes);
   expect(stats.fps).toBeCloseTo(60, 0);
 
-  // The talking left (footage 5-7 s) is heard at 3-5 s of the video, and nothing after it
+  // The talking left (footage 5-7 s) is heard at 0-2 s of the video, and nothing after it
   const sound = await toneLevels(
     page,
     file.bytes,
     [140],
     [
-      [3.3, 4.7],
-      [6, 9],
+      [0.3, 1.7],
+      [3, 6],
     ],
   );
-  expect(sound.duration).toBeCloseTo(10, 0);
+  expect(sound.duration).toBeCloseTo(7, 0);
   const [talking, quiet] = sound.levels[0];
   expect(talking, '話している部分が、詰めた後の時刻で聞こえる').toBeGreaterThan(10 * quiet);
 });
@@ -345,13 +466,13 @@ test('10秒ずつ作る音声の継ぎ目でも、繰り返しの頭でも、音
 }) => {
   const VIDEO_HZ = 300;
   const WIND_HZ = 660;
-  // 26 s of footage with a steady tone: on the timeline at 3-29 s, so its sound crosses the joins at 10 and 20 s
+  // 26 s of footage with a steady tone: on the timeline at 0-26 s, so its sound crosses the joins at 10 and 20 s
   const [footage] = await makeVideos(browser, [
     { name: '参道.mp4', seconds: 26, color: '#2e7d32', tone: VIDEO_HZ, recordedAt: '2026-10-01T00:40:00Z' },
   ]);
   await startEmptyProject(page, '継ぎ目テスト');
   await openTab(page, '素材');
-  await page.locator('input[type=file][accept="video/*,image/*"]').setInputFiles(footage);
+  await page.locator('input[type=file][accept="video/*,image/*,.heic,.heif"]').setInputFiles(footage);
   await expect(timeline(page).getByTitle('参道', { exact: true })).toBeVisible();
 
   // A BGM file longer than five minutes (decoded only where it plays, and at another sample rate),
@@ -377,7 +498,7 @@ test('10秒ずつ作る音声の継ぎ目でも、繰り返しの頭でも、音
     Array.from({ length: 25 }, (_, i): [number, number] => [t - 0.3 + i * 0.025, t - 0.25 + i * 0.025]);
   const moments = [10, 20, 7, 14, 21];
   const sound = await toneLevels(page, file.bytes, [VIDEO_HZ, BGM_HZ, WIND_HZ], moments.flatMap(around));
-  expect(sound.duration).toBeCloseTo(29, 0); // 3 s opening + 26 s of footage
+  expect(sound.duration).toBeCloseTo(26, 0); // the footage
   const steadiness = (tone: number, moment: number) => {
     const levels = sound.levels[tone].slice(moment * 25, (moment + 1) * 25);
     const median = [...levels].sort((a, b) => a - b)[12];
@@ -402,13 +523,13 @@ test('4K（3840×2160）で書き出せる', async ({ page }) => {
   // Keep it short: 4K takes a while to encode in a test browser
   await timeline(page).getByTitle('朱の鳥居', { exact: true }).click();
   await page.locator('label', { hasText: '表示尺' }).locator('xpath=following-sibling::input[1]').fill('2');
-  await expectSaved(page, (p) => p.duration === 5, '写真は3〜5秒');
+  await expectSaved(page, (p) => p.duration === 2, '写真は0〜2秒');
 
   const file = await exportVideo(page, /^2160p/);
   expect(file.name).toMatch(/^4Kテスト_JA_16x9_4K\.(mp4|webm)$/);
   const stats = await videoStats(file.bytes);
   expect([stats.width, stats.height]).toEqual([3840, 2160]);
-  const video = await framesAt(page, file.bytes, file.name.endsWith('mp4') ? 'video/mp4' : 'video/webm', [4]);
+  const video = await framesAt(page, file.bytes, file.name.endsWith('mp4') ? 'video/mp4' : 'video/webm', [1]);
   expectColor(center(video.frames[0]), isRed, '4K でも写真がそのまま入る');
 });
 

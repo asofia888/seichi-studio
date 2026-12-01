@@ -9,8 +9,10 @@ import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from 'mediabunny';
 import { ProjectData } from '../types';
 import {
   downmixToStereo,
+  LowCutState,
   MIX_SAMPLE_RATE,
   mixVoice,
+  newLowCutState,
   planSoundtrack,
   SourceSound,
   Voice,
@@ -138,6 +140,9 @@ export class SoundtrackMixer {
   /** The files open right now: those playing in the block being produced */
   private sources = new Map<string, Promise<OpenSource | null>>();
   private scratch = new Float32Array(BLOCK_SAMPLES);
+  // Voices with a low cut are filtered on their own, here, before being added to the mix
+  private lowCutBuffer: Float32Array[] | null = null;
+  private lowCutStates = new Map<Voice, LowCutState>();
   private warned = new Set<string>();
 
   private constructor(
@@ -188,7 +193,7 @@ export class SoundtrackMixer {
 
     for (const voice of active) {
       const source = await this.source(voice);
-      if (source) await mixVoice(out, from, voice, source, this.scratch);
+      if (source) await mixVoice(out, from, voice, source, this.scratch, this.lowCutWork(voice));
     }
     return out;
   }
@@ -199,6 +204,15 @@ export class SoundtrackMixer {
       onBlock?.(index);
       yield await this.render(index);
     }
+  }
+
+  /** Room for filtering `voice` (blocks are rendered in order, so its filter carries on from the last one) */
+  private lowCutWork(voice: Voice) {
+    if (!voice.lowCut) return undefined;
+    this.lowCutBuffer ??= [new Float32Array(BLOCK_SAMPLES), new Float32Array(BLOCK_SAMPLES)];
+    let state = this.lowCutStates.get(voice);
+    if (!state) this.lowCutStates.set(voice, (state = newLowCutState()));
+    return { state, buffer: this.lowCutBuffer };
   }
 
   private source(voice: Voice): Promise<OpenSource | null> {
